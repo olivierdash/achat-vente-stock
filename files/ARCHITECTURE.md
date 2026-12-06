@@ -10,7 +10,7 @@
 | Back-end | **CodeIgniter 4** (PHP 8.1 ou plus), API REST uniquement, JSON |
 | Base de données | **MySQL 8.0.16 ou plus** (nécessaire pour les `CHECK`) |
 | Front-end | **Vue 3** + Vite + Vue Router + **Pinia** + Axios |
-| Connexion | **Jeton JWT** (`firebase/php-jwt`) envoyé dans l'en-tête `Authorization: Bearer ...` |
+| Connexion | **Jeton JWT** avec la bibliothèque PHP `firebase/php-jwt` (aucun lien avec le service Firebase de Google, aucun compte à créer), envoyé dans l'en-tête `Authorization: Bearer ...`. Durée : 8 h. À chaque appel, `AuthFilter` vérifie que l'utilisateur est toujours `actif`. |
 | Structure de la base | **Un seul fichier SQL** (`schema_achat.sql`), pas de migrations CodeIgniter |
 | Calculs d'argent et de quantités | **BCMath** (`bcadd`, `bcmul`…), jamais de `float` |
 | Fuseau horaire | `Indian/Antananarivo` (réglé dans `app/Config/App.php`) |
@@ -42,7 +42,7 @@ projet-achat/
 ├── docs/
 │   ├── Achat_ventes_stock_organise.md         [O]  règles métier
 │   ├── ARCHITECTURE.md                        [O]  ce document
-│   └── API.md                                 [tous] une section par module (routes, entrées, sorties)
+│   └── api/                                   [chacun son fichier : socle.md, demande.md, commande.md, stock.md, facturation.md]
 │
 ├── backend/                                   (CodeIgniter 4)
 │   ├── .env.example                           [O]
@@ -351,6 +351,8 @@ Les droits se déclarent **dans le fichier de routes** avec le filtre `role` (pa
 | **[A]** `RetourService` | `creerRetour(idBrLigne, quantite, motif)` | Mino (quarantaine → retour) |
 | **[A]** `BonCommandeService` | `creerDepuisDemande(idDemande)`, `aLigneOuverte(idBc)`, `cloturerSiTermine(idBc)` | Fana, Toky |
 | **[F]** `DemandeAchatService` | `creerRegularisation(...)`, `creerBrouillon(...)`, `cloturer(idDemande)` | Aristide (surplus gardé, commander ailleurs, clôture de la demande) |
+| **[F]** `DemandeAchatService` | `marquerCommandee(idDemande)` | Aristide (après création du BC) |
+| **[O]** `NotificationService` | `lister(...)`, `nombreNonLues(...)`, `marquerLue(...)`, `toutMarquerLu(...)` | Toky (écrans de notifications) |
 | **[A]** vue SQL `v_br_ligne_facturable` | lecture | Toky |
 
 Si un appel qui n'est **pas** dans ce tableau devient nécessaire, on l'ajoute ici **d'abord**, après accord du propriétaire.
@@ -410,7 +412,7 @@ Chaque fichier `Config/Routes/<module>.php` est inclus par `Routes.php` : **pers
 9. **Un nouveau fichier** est créé **dans le dossier de son module**, nommé selon la section 3.1.
 10. **Les textes** sont en français, **les noms de code** suivent la section 3.1.
 11. **Pas de dépendance ajoutée** (Composer ou npm) sans accord d'Olivier.
-12. **Toute route** est documentée dans `docs/API.md` (méthode, adresse, rôle autorisé, exemple d'entrée et de sortie) **avant** que le front s'en serve.
+12. **Toute route** est documentée dans `docs/api/<module>.md` (méthode, adresse, rôle autorisé, exemple d'entrée et de sortie) **avant** que le front s'en serve.
 13. **Pas de secret dans Git** : mot de passe de base et clé JWT vivent dans `.env` (jamais commité) ; seul `.env.example` est partagé.
 14. **Un test par règle importante** dans `backend/tests/Domain/<module>/`, y compris les cas qui doivent être **refusés**.
 
@@ -418,24 +420,8 @@ Chaque fichier `Config/Routes/<module>.php` est inclus par `Routes.php` : **pers
 
 ## 7. Travail avec Git
 
-| Sujet | Règle |
-|---|---|
-| Branche principale | `main` : protégée, jamais de commit direct |
-| Branche de travail | `feature/<module>-<sujet>`, par exemple `feature/stock-deplacer` |
-| Fusion | Par demande de fusion (*pull request*), relue par **une autre personne** |
-| Messages de commit | `[stock] ajoute la fonction deplacer` |
-| Avant de commencer | `git pull` sur `main`, puis créer sa branche |
-| Fichiers de configuration communs | Seul Olivier fusionne dedans |
-
----
+Tout est décrit dans **`GIT_WORKFLOW.md`** : arbre des branches (`dev` stable, une branche `stable` par personne, des sous-branches par sujet), règles de relecture, jalons, et tâches détaillées de chaque branche.
 
 ## 8. Ordre de démarrage
 
-| Étape | Qui | Quoi |
-|---|---|---|
-| 1 | Olivier | Crée l'arborescence vide, `.env.example`, charge `schema_achat.sql`, pousse sur `main` |
-| 2 | Tous | Clonent, lancent le back et le front, vérifient qu'ils tournent |
-| 3 | Olivier | `BaseApiController`, `RegleMetierException`, connexion, `ParametreService`, `NumeroService`, `NotificationService`, `AuditService`, `Surveillable`, `http.js`, `MainLayout.vue` |
-| 3 bis | Mino | `StockService::deplacer()` en premier (tout le monde en dépend) |
-| 4 | Fana, Aristide, Mino, Toky | Chacun écrit son module, ses écrans avec les fausses données de `mocks/` |
-| 5 | Tous | Branchent les contacts de la section 4.2, puis jouent le scénario complet du sucre |
+Voir la section 8 de `GIT_WORKFLOW.md` (mise en route) et les jalons J0 à J5 (section 4).
