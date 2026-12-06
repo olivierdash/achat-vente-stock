@@ -1,11 +1,6 @@
 INSERT INTO
     parametre (cle, valeur, description)
-VALUES
-    (
-        'PAIEMENT_PARTIEL_AUTORISE',
-        '0',
-        '1 = on peut payer une facture avant la fin des réceptions de la commande'
-    );
+VALUES('PAIEMENT_PARTIEL_AUTORISE','0','1 = on peut payer une facture avant la fin des réceptions de la commande');
 
 CREATE TABLE facture (
     id_facture INT AUTO_INCREMENT PRIMARY KEY,
