@@ -522,12 +522,13 @@ Une branche `<module>/stable` peut entrer dans `dev` seulement si **toutes** ces
 **Dépend de :** `socle/notif-audit` (interface `Surveillable`) ; les quatre classes `Suivi...` arrivent avec les branches des autres (en attendant, tests avec une fausse classe).
 **Fichiers :** `Domain/Facturation/EcheanceService.php` · `Models/Facturation/ExecutionTacheModel.php` · `Commands/VerifierTaches.php` · `README.md` (ligne de cron) · `tests/Domain/Facturation/EcheanceServiceTest.php`
 **À coder :**
-- `EcheanceService::traiterEcheance(array $element, Surveillable $source): array` (section 4 du document métier) : rappel à mi-délai si `marquerRappel` renvoie vrai (notification aux destinataires), escalade si le délai est dépassé et si `marquerEscalade` renvoie vrai (notification à la cible), audit des deux ; une limite qui est une date sans heure est dépassée à minuit le lendemain ; **une transaction par élément**, une erreur n'arrête pas les autres.
+- `EcheanceService::traiterEcheance(array $element, Surveillable $source): array` (section 4 du document métier) : rappel à mi-délai si `marquerRappel` renvoie vrai (notification aux destinataires), escalade si le délai est dépassé et si `marquerEscalade` renvoie vrai (notification à la cible), audit des deux ; une limite qui est une date sans he.............................................
+.ure est dépassée à minuit le lendemain ; **une transaction par élément**, une erreur n'arrête pas les autres.
 - `EcheanceService::verifierTout(): array` : parcourt les classes de `Config\Achat::SURVEILLANTS` (en ignorant celles qui n'existent pas encore), enregistre l'exécution (`execution_tache` : début, fin, rappels, escalades, erreurs).
 - `Commands/VerifierTaches.php` : `php spark taches:verifier`.
 - Documenter le cron : `0 * * * * cd /chemin/projet/backend && php spark taches:verifier >> writable/logs/taches.log 2>&1`.
 **Terminé quand :** exemple d'une étape urgente reçue lundi 8 h : rien à 19 h, rappel à 20 h, rien à 21 h, escalade mardi 8 h ; **lancer la commande deux fois de suite n'envoie qu'une seule notification**.
-
+ 
 ---
 
 ## 8. Mise en route : qui fait quoi, dans quel ordre
