@@ -13,7 +13,7 @@ services:
       - mysql_port=3306
       - mysql_host=mysql
       - mysql_db=avs
-    volumes:
+    volumes: 
       - type: bind
         source: ${USERPROFILE}\.ssh
         target: /root/.ssh
@@ -24,7 +24,7 @@ services:
         target: /var/www/html
 
       - type: bind
-        source: ./Backend
+        source: ./backend
         target: /backend
       
       - type: volume
@@ -49,12 +49,10 @@ services:
     image: javascript:1.0
     container_name: frontendAVS
     ports:
-      - "3010:3001" # Permet d'accéder à ton app JS/React depuis ton navigateur pour le débogage et 3010 c'est le port d'acces sur le navigateur et 3001 est la passerelle 
+      - "3010:3000"
     volumes:
-      # - ./frontend:/app
-      # - node_modules:/node-modules #utile pour le premier montage et la mise en place des volumes réutilisable
       - type: bind
-        source: ./Frontend
+        source: ./frontend
         target: /app
 
       - type: bind
@@ -74,7 +72,7 @@ services:
         volume:
           subpath: avs/npm-cache
       
-    command: sleep infinity
+    command: npm run dev -- --host 0.0.0.0
     networks:
       - database-network
       - dev-network

@@ -3,6 +3,7 @@
 namespace App\Models\Facturation;
 
 use CodeIgniter\Model;
+use DomainException;
 
 /**
  * Table `facture_ligne` : une ligne de facture, liée à une ligne de bon de réception.
@@ -31,6 +32,16 @@ class FactureLigneModel extends Model
         $lots = [];
 
         foreach ($lignes as $ligne) {
+            if (
+                !isset($ligne['id_br_ligne'], $ligne['quantite_facturee'], $ligne['prix_unitaire'])
+                || !is_numeric($ligne['id_br_ligne'])
+                || (int) $ligne['id_br_ligne'] < 1
+                || !is_numeric($ligne['quantite_facturee'])
+                || !is_numeric($ligne['prix_unitaire'])
+            ) {
+                throw new DomainException('Chaque ligne de facture doit avoir une réception, une quantité et un prix valides.');
+            }
+
             $lots[] = [
                 'id_facture'        => $idFacture,
                 'id_br_ligne'       => (int) $ligne['id_br_ligne'],
@@ -42,6 +53,19 @@ class FactureLigneModel extends Model
         if ($lots !== []) {
             $this->insertBatch($lots);
         }
+    }
+
+    public function lignesPourFacture(int $idFacture): array
+    {
+        return $this->select(
+            'facture_ligne.*, brl.id_bc_ligne, p.nom AS produit_nom, p.unite',
+        )
+            ->join('bon_reception_ligne brl', 'brl.id_br_ligne = facture_ligne.id_br_ligne')
+            ->join('bon_commande_ligne bcl', 'bcl.id_bc_ligne = brl.id_bc_ligne')
+            ->join('produit p', 'p.id_produit = bcl.id_produit')
+            ->where('facture_ligne.id_facture', $idFacture)
+            ->orderBy('facture_ligne.id_facture_ligne')
+            ->findAll();
     }
 
     /**
