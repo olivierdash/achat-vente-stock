@@ -489,7 +489,7 @@ Une branche `<module>/stable` peut entrer dans `dev` seulement si **toutes** ces
 
 ---
 
-### 7.5 Toky : module `facturation`
+### 7.5 Toky : module `facturation` 
 
 #### `facturation/facture`
 **Dépend de :** `commande/reception` (vue `v_br_ligne_facturable`), J1.
