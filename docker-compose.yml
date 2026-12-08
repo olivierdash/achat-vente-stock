@@ -3,7 +3,7 @@ services:
   # Serveur PHP + Apache
   app:
     
-    image: php-for-framework:latest
+    image: php-for-framework:8.4
     container_name: backendAVS
     ports:
       - "8080:80"
