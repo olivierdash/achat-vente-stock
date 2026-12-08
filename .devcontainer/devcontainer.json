@@ -4,9 +4,6 @@
   "service": "app",
   "workspaceFolder": "/var/www/html",
 
-  "mounts": [
-    "source=vscode-server-cache,target=/root/.vscode-server,type=volume"
-  ],
 
   "customizations": {
     "vscode": {

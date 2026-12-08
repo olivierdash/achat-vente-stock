@@ -4,9 +4,15 @@ services:
   app:
     
     image: php-for-framework:latest
-    container_name: backend
+    container_name: backendAVS
     ports:
       - "8080:80"
+    environment:
+      - mysql_username=root
+      - mysql_password= 
+      - mysql_port=3306
+      - mysql_host=mysql
+      - mysql_db=avs
     volumes:
       - type: bind
         source: ${USERPROFILE}\.ssh
@@ -41,7 +47,7 @@ services:
 # instance de la seconde images pour l'utilisation de javascript dans le projet
   javascript-module:
     image: javascript:1.0
-    container_name: frontend
+    container_name: frontendAVS
     ports:
       - "3010:3001" # Permet d'accéder à ton app JS/React depuis ton navigateur pour le débogage et 3010 c'est le port d'acces sur le navigateur et 3001 est la passerelle 
     volumes:
