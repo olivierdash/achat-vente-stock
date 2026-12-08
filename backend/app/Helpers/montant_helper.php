@@ -43,3 +43,13 @@ if (! function_exists('montant_cmp')) {
         return bccomp($a, $b, MONTANT_ECHELLE);
     }
 }
+
+if (! function_exists('montant_ecart_pct')) {
+    function montant_ecart_pct(string $prix, string $prixMin): string
+    {
+        $ecart    = montant_sub($prix, $prixMin);
+        $ecart100 = montant_mul($ecart, '100');
+
+        return montant_div($ecart100, $prixMin);
+    }
+}
