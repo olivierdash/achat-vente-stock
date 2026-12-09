@@ -4,6 +4,7 @@ import {
   creerDemande,
   listerProduits,
   listerUtilisateurs,
+  soumettreDemande,
   type DemandeAchat,
   type LigneDemandePayload,
   type Priorite,
@@ -28,6 +29,7 @@ const lignes = ref<LigneFormulaire[]>([{ id_produit: 0, quantite_besoin: '' }])
 const chargementUtilisateurs = ref(true)
 const chargementProduits = ref(false)
 const envoi = ref(false)
+const soumissionEnCours = ref(false)
 const erreur = ref('')
 const demandeCreee = ref<DemandeAchat | null>(null)
 
@@ -213,6 +215,23 @@ async function envoyer(): Promise<void> {
   }
 }
 
+async function soumettre(): Promise<void> {
+  if (demandeCreee.value === null) {
+    return
+  }
+
+  erreur.value = ''
+  soumissionEnCours.value = true
+
+  try {
+    demandeCreee.value = await soumettreDemande(demandeCreee.value.id_demande_achat)
+  } catch (e) {
+    erreur.value = messageErreur(e)
+  } finally {
+    soumissionEnCours.value = false
+  }
+}
+
 function recommencer(): void {
   demandeCreee.value = null
   dateSouhaitee.value = ''
@@ -249,8 +268,13 @@ function nomProduit(idProduit: number): string {
       <h2>{{ demandeCreee.reference }}</h2>
       <p class="intro">
         La demande est enregistrée au statut
-        <strong>{{ demandeCreee.statut ?? 'BROUILLON' }}</strong>. Elle peut maintenant
-        être soumise pour comparaison des proformas.
+        <strong>{{ demandeCreee.statut ?? 'BROUILLON' }}</strong>.
+        <template v-if="demandeCreee.statut === 'BROUILLON'">
+          Elle peut maintenant être soumise à la validation.
+        </template>
+        <template v-else>
+          Elle est maintenant visible dans la file de validation.
+        </template>
       </p>
 
       <dl class="resume">
@@ -276,9 +300,21 @@ function nomProduit(idProduit: number): string {
         </li>
       </ul>
 
-      <button type="button" class="bouton" @click="recommencer">
-        Créer une autre demande
-      </button>
+      <div class="actions-succes">
+        <button
+          v-if="demandeCreee.statut === 'BROUILLON'"
+          type="button"
+          class="bouton"
+          :disabled="soumissionEnCours"
+          @click="soumettre"
+        >
+          {{ soumissionEnCours ? 'Soumission…' : 'Soumettre à la validation' }}
+        </button>
+
+        <button type="button" class="bouton-secondaire" @click="recommencer">
+          Créer une autre demande
+        </button>
+      </div>
     </section>
 
     <form v-else class="carte" @submit.prevent="envoyer">
@@ -676,6 +712,18 @@ h2 {
   margin-top: 1.6rem;
   padding-top: 1.3rem;
   border-top: 1px solid #e5eeeb;
+}
+
+.actions-succes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.actions-succes .bouton-secondaire {
+  margin-top: 0;
 }
 
 .note {
