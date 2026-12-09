@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * Routes du module Demande.
+ *
+ * Ce fichier est inclus dans le groupe /api/v1 par Config/Routes.php.
+ *
+ * @var CodeIgniter\Router\RouteCollection $routes
+ */
+$routes->get('demandes-achat', 'Demande\DemandeAchatController::index');
+$routes->post('demandes-achat', 'Demande\DemandeAchatController::creer');
+$routes->get('demandes-achat/(:num)', 'Demande\DemandeAchatController::show/$1');
+$routes->post('demandes-achat/(:num)/soumettre', 'Demande\DemandeAchatController::soumettre/$1');
