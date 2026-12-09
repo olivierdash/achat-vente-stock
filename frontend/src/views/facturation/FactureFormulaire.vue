@@ -1,23 +1,26 @@
 <template>
-  <div class="container py-4">
-    <div class="mb-4">
-      <router-link :to="{ name: 'FacturesListe' }" class="text-decoration-none">← Retour au journal</router-link>
+  <div class="container py-4 app-bg-container">
+    <div class="mb-3">
+      <router-link :to="{ name: 'FacturesListe' }" class="text-decoration-none fw-semibold">🔙 Retour au journal</router-link>
     </div>
 
-    <div v-if="erreurChargement" class="alert alert-warning" role="alert">
+    <div v-if="erreurChargement" class="alert alert-warning-custom shadow-card mb-4" role="alert">
       ⚠️ {{ erreurChargement }}
     </div>
 
-    <div class="card shadow-sm border-0">
+    <div class="card shadow-card border-0 rounded-3 overflow-hidden">
       <div class="card-header bg-dark text-white py-3">
-        <h3 class="card-title h6 mb-0">Enregistrement d'une Facture Fournisseur</h3>
+        <h3 class="card-title h6 mb-0 fw-bold">
+          ✍️ Enregistrement d'une Facture Fournisseur
+        </h3>
       </div>
-      <div class="card-body p-4">
+      <div class="card-body p-4 bg-white">
         <form @submit.prevent="soumettreFormulaire">
-          <div class="row g-3 mb-4">
+          <!-- Entête de formulaire -->
+          <div class="row g-3 mb-4 p-3 bg-light rounded-3 border">
             <div class="col-md-4">
-              <label class="form-label fw-bold small">Bon de Commande lié (BC)</label>
-              <select v-model="form.id_bc" @change="chargerReceptions" class="form-select" required>
+              <label class="form-label fw-bold small text-secondary">Bon de Commande lié (BC)</label>
+              <select v-model="form.id_bc" @change="chargerReceptions" class="form-select border-subtle" required>
                 <option value="">-- Choisir un BC --</option>
                 <option v-for="bc in bcsOuverts" :key="bc.id_bc" :value="bc.id_bc">
                   BC #{{ bc.id_bc }} - {{ bc.reference }} ({{ bc.fournisseur_nom }})
@@ -26,59 +29,63 @@
             </div>
 
             <div class="col-md-4">
-              <label class="form-label fw-bold small">N° Référence Facture Fournisseur</label>
-              <input type="text" v-model="form.reference_fournisseur" class="form-control" placeholder="Ex: FAC-2026-0092" required />
+              <label class="form-label fw-bold small text-secondary">N° Référence Facture Fournisseur</label>
+              <input type="text" v-model="form.reference_fournisseur" class="form-control border-subtle" placeholder="Ex: FAC-2026-0092" required />
             </div>
 
             <div class="col-md-4">
-              <label class="form-label fw-bold small">Date d'émission de la facture</label>
-              <input type="date" v-model="form.date_facture" class="form-control" required />
+              <label class="form-label fw-bold small text-secondary">Date d'émission de la facture</label>
+              <input type="date" v-model="form.date_facture" class="form-control border-subtle" required />
             </div>
           </div>
 
-          <div class="table-responsive mb-4" v-if="form.id_bc">
-            <h5 class="h6 mb-3 text-secondary border-bottom pb-2">📦 Rapprochement aux lignes de Bons de Réception</h5>
-            <table class="table table-bordered align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th>Ligne de Réception (BR) & Produit</th>
-                  <th style="width: 220px;">P.U Facturé (Ar)</th>
-                  <th style="width: 160px;">Quantité Facturée</th>
-                  <th style="width: 200px;" class="text-end">Sous-total</th>
-                  <th style="width: 50px;" class="text-center"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <LigneRapprochement 
-                  v-for="(ligne, index) in form.lignes" 
-                  :key="index"
-                  v-model="form.lignes[index]"
-                  :receptions-disponibles="receptionsDisponiblesPourLigne(index)"
-                  @supprimer="supprimerLigne(index)"
-                />
-              </tbody>
-              <tfoot>
-                <tr class="table-light fw-bold fs-6">
-                  <td colspan="3" class="text-end">Montant Global Calculé :</td>
-                  <td class="text-end text-primary">
-                    <!--<MontantAr :valeur="totalFacture" />-->
-                    <span>{{ (parseFloat(totalFacture) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) }} Ar</span>
+          <!-- Partie lignes de rapprochement -->
+          <div class="mb-4" v-if="form.id_bc">
+            <h5 class="h6 mb-3 text-dark fw-bold border-bottom pb-2">
+              📦 Rapprochement aux lignes de Bons de Réception
+            </h5>
+            <div class="table-responsive rounded-3 mb-3">
+              <table class="table table-borderless align-middle mb-0">
+                <thead class="table-light border-bottom">
+                  <tr class="small text-uppercase text-secondary fw-bold">
+                    <th class="p-2">Ligne de Réception (BR) & Produit</th>
+                    <th class="p-2" style="width: 240px;">P.U Facturé (Ar)</th>
+                    <th class="p-2" style="width: 180px;">Quantité Facturée</th>
+                    <th class="p-2 text-end" style="width: 220px;">Sous-total</th>
+                    <th class="p-2" style="width: 50px;"></th>
+                  </tr>
+                </thead>
+                <tbody class="bg-table-body">
+                  <LigneRapprochement 
+                    v-for="(ligne, index) in form.lignes" 
+                    :key="index"
+                    v-model="form.lignes[index]"
+                    :receptions-disponibles="receptionsDisponiblesPourLigne(index)"
+                    @supprimer="supprimerLigne(index)"
+                  />
+                </tbody>
+                <tfoot>
+                  <tr class="table-light border-top fw-bold align-middle">
+                    <td colspan="3" class="text-end p-3 text-secondary text-uppercase small">Montant Global Calculé :</td>
+                    <td class="text-end p-3 text-primary font-mono fs-5 fw-bold">
+                      {{ (parseFloat(totalFacture) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) }} Ar
+                    </td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
 
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-
-            <button type="button" class="btn btn-sm btn-outline-primary" @click="ajouterLigne">
-              Ajouter une ligne
+            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3 rounded-pill shadow-sm" @click="ajouterLigne">
+              ➕ Ajouter une ligne de facture
             </button>
           </div>
 
-          <div class="d-flex justify-content-end gap-2 border-top pt-3">
-            <button type="button" @click="annulerSaisie" class="btn btn-light btn-sm">Abandonner</button>
-            <button type="submit" class="btn btn-success btn-sm" :disabled="form.lignes.length === 0 || enCours">
-              Enregistrer & Lancer le Rapprochement
+          <!-- Pied de formulaire -->
+          <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-4">
+            <button type="button" @click="annulerSaisie" class="btn btn-light btn-sm px-4 fw-semibold border">Abandonner</button>
+            <button type="submit" class="btn btn-success btn-sm px-4 fw-bold shadow" :disabled="form.lignes.length === 0 || enCours">
+              🚀 Enregistrer & Rapprocher
             </button>
           </div>
         </form>
@@ -94,7 +101,6 @@ import { factureApi } from '@/api/facturation';
 import { useFacturationStore } from '@/stores/facturation';
 import LigneRapprochement from '@/components/facturation/LigneRapprochement.vue';
 import donneesDemo from '@/mocks/facturation.json';
-//import MontantAr from '@/components/common/MontantAr.vue';
 
 const store = useFacturationStore();
 const router = useRouter();
@@ -186,3 +192,31 @@ const annulerSaisie = () => {
   if (confirm("Annuler la saisie en cours ?")) router.push({ name: 'FacturesListe' });
 };
 </script>
+
+<style scoped>
+@import url('https://jsdelivr.net');
+
+.app-bg-container {
+  background-color: #f4f6f9;
+  min-height: 100vh;
+}
+.shadow-card {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+.border-subtle {
+  border: 1px solid #dee2e6;
+}
+.bg-table-body {
+  background-color: #fafafa;
+}
+.font-mono {
+  font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.alert-warning-custom {
+  background-color: #fff3cd;
+  color: #664d03;
+  padding: 1rem;
+  border-radius: 8px;
+  border-left: 4px solid #ffc107;
+}
+</style>

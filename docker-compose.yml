@@ -51,6 +51,7 @@ services:
     image: javascript:1.0
     container_name: frontendAVS
     working_dir: /app
+    command: sleep infinity
     ports:
       - "3010:3000"
     volumes:

@@ -20,3 +20,11 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\V1\Facturation'], 
     $routes->post('factures/(:num)/annuler', 'FactureController::annuler/$1');
     
 });
+
+$routes->group('factures/(:num)', function($routes) {
+    // POST /api/v1/factures/{id}/paiements : Enregistrer un versement
+    $routes->post('paiements', 'PaiementController::creer', ['filter' => 'role:FINANCE']);
+    
+    // GET /api/v1/factures/{id}/paiements : Liste des versements d'une facture
+    $routes->get('paiements', 'PaiementController::index', ['filter' => 'role:FINANCE']);
+});

@@ -142,7 +142,7 @@ class FactureLigneModel extends Model
             ->whereIn('f.statut', FactureModel::STATUTS_COMPTES);
 
         if ($exclureFacture !== null) {
-            $requete->where('fl.id_facture !=', $exclureFacture);
+            $requete->where('fl.id_facture !=', $exclureFacture); 
         }
 
         return (string) $requete->get()->getRow()->total;

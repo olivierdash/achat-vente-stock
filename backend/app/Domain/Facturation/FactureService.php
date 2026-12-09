@@ -126,13 +126,11 @@ class FactureService
                 continue;
             }
 
-            // Correction 1 : Usage propre de bccomp pour l'argent (2 décimales)
             if (bccomp((string) $ligne['prix_unitaire'], (string) $ligne['prix_bc'], 2) !== 0) {
                 $motifs[] = "prix facturé différent pour '{$ligne['produit_nom']}' "
                     . "({$ligne['prix_unitaire']} Ar au lieu de {$ligne['prix_bc']} Ar).";
             }
 
-            // Correction 2 : Remplacement de versUnitesMinimales par bcsub et bccomp pour les quantités (3 décimales)
             $quantiteDejaFacturee = (string) $this->factureLigneModel->quantiteDejaFacturee(
                 (int) $ligne['id_br_ligne'],
                 $idFacture

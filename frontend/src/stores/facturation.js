@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { factureApi } from '@/api/facturation';
 import donneesDemo from '@/mocks/facturation.json';
 
+
 export const useFacturationStore = defineStore('facturation', {
   state: () => ({
     factures: donneesDemo.factures.map((facture) => ({ ...facture })),
@@ -14,6 +15,9 @@ export const useFacturationStore = defineStore('facturation', {
   }),
 
   actions: {
+
+
+
     /**
      * Charge le journal des factures depuis l'API Axios
      */
@@ -42,6 +46,9 @@ export const useFacturationStore = defineStore('facturation', {
         this.chargement = false;
       }
     },
+
+
+
 
     /**
      * Récupère une facture unique et ses lignes de rapprochement détaillées
@@ -72,6 +79,9 @@ export const useFacturationStore = defineStore('facturation', {
       }
     },
 
+
+
+
     /**
      * Envoie la saisie au serveur et retourne l'ID créé si le rapprochement réussit
      */
@@ -86,6 +96,9 @@ export const useFacturationStore = defineStore('facturation', {
         throw new Error(this.erreur);
       }
     },
+
+
+
 
     /**
      * Annule une pièce comptable en direct et met à jour l'interface immédiatement
@@ -127,6 +140,8 @@ export const useFacturationStore = defineStore('facturation', {
       }
     },
 
+
+
     chargerFacturesDemo(filtres = {}) {
       const facturesFiltrees = this.facturesDemo.filter((facture) =>
         (!filtres.statut || facture.statut === filtres.statut)
@@ -138,5 +153,57 @@ export const useFacturationStore = defineStore('facturation', {
       this.factures = facturesFiltrees.slice(decalage, decalage + limite);
       this.erreur = 'Mode démonstration : les modifications ne sont pas enregistrées dans la base.';
     }
-  }
+  },
+
+
+
+  // =====================================================================
+    // ACTION PAIEMENT 1 : ACCUMULER ET METTRE À JOUR LE RENDU VISUEL (RÈGLE 3.4)
+    // =====================================================================
+    async enregistrerPaiement(idFacture, donnees) {
+      this.erreur = null;
+      if (this.modeDemo) {
+        const facture = this.facturesDemo.find(f => f.id_facture === idFacture);
+        if (!facture) throw new Error("Facture introuvable.");
+
+        // Simulation de la soustraction et déduction du nouveau statut local (Exemple du sucre)
+        const resteActuel = parseFloat(facture.reste_a_payer) || 0;
+        const versement = parseFloat(donnees.montant) || 0;
+        if (versement > resteActuel) throw new Error("Le montant dépasse le reste à payer.");
+
+        facture.montant_paye = (parseFloat(facture.montant_paye || 0) + versement).toFixed(2);
+        facture.reste_a_payer = (resteActuel - versement).toFixed(2);
+        facture.statut = parseFloat(facture.reste_a_payer) === 0 ? 'PAYEE' : 'PARTIELLEMENT_PAYEE';
+
+        if (this.factureCourante?.id_facture === idFacture) {
+          this.factureCourante.montant_paye = facture.montant_paye;
+          this.factureCourante.reste_a_payer = facture.reste_a_payer;
+          this.factureCourante.statut = facture.statut;
+        }
+        return;
+      }
+
+      try {
+        const reponse = await factureApi.enregistrerPaiement(idFacture, donnees);
+        return reponse.data.data;
+      } catch (err) {
+        this.erreur = err.response?.data?.erreur?.message || "Échec d'enregistrement du paiement.";
+        throw new Error(this.erreur);
+      }
+    },
+
+    // ACTION PAIEMENT 2 : LIRE L'HISTORIQUE CHRONOLOGIQUE
+    async chargerPaiements(idFacture) {
+      this.erreur = null;
+      if (this.modeDemo) {
+        this.paiementsCourants = []; // Vide par défaut en démo
+        return;
+      }
+      try {
+        const reponse = await factureApi.getHistoriquePaiements(idFacture);
+        this.paiementsCourants = reponse.data.data;
+      } catch (err) {
+        this.erreur = err.response?.data?.erreur?.message || "Impossible de lire l'historique des règlements.";
+      }
+    }
 });

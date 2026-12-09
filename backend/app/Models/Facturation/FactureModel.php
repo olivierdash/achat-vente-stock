@@ -58,6 +58,7 @@ class FactureModel extends Model
             ->where('facture.id_facture', $idFacture)
             ->first();
     }
+    
 
     /**
      * Liste des factures, de la plus récente à la plus ancienne.

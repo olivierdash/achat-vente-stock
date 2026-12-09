@@ -53,5 +53,19 @@ export const factureApi = {
    */
   annuler(id) {
     return axios.post(`${BASE_URL}/factures/${id}/annuler`, {}, obtenirConfiguration());
+  },
+
+   /**
+   * POST /api/v1/factures/{id}/paiements
+   */
+  enregistrerPaiement(idFacture, donneesPaiement) {
+    return axios.post(`${BASE_URL}/factures/${idFacture}/paiements`, donneesPaiement, obtenirConfiguration());
+  },
+
+  /**
+   * GET /api/v1/factures/{id}/paiements
+   */
+  getHistoriquePaiements(idFacture) {
+    return axios.get(`${BASE_URL}/factures/${idFacture}/paiements`, obtenirConfiguration());
   }
 };

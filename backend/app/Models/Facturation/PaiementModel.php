@@ -37,7 +37,7 @@ class PaiementModel extends Model
 
     /**
      * Tous les paiements d'une facture, du plus ancien au plus récent,
-     * avec le nom de la personne qui a payé.
+     * avec le nom de la personne qui a payé. 
      */
     public function deLaFacture(int $idFacture): array
     {

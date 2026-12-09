@@ -10,6 +10,23 @@
 - Routes : `POST /factures`, `GET /factures`, `GET /factures/{id}`, `POST /factures/{id}/annuler`.
 **Terminé quand :** exemple du sucre : facture de 20 t → **bloquée** ; facture corrigée de 12 t à 1 005 000 Ar → **validée**, total 12 060 000 Ar ; la même facture saisie deux fois est refusée.
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #### `facturation/paiement`
 **Dépend de :** `facturation/facture`, `commande/bon-commande` (`aLigneOuverte`, `cloturerSiTermine`).
 **Fichiers :** `Domain/Facturation/PaiementService.php` · `Models/Facturation/PaiementModel.php` · `Controllers/Api/V1/Facturation/PaiementController.php` · `views/facturation/PaiementFormulaire.vue` · tests
@@ -18,6 +35,71 @@
 - Routes (rôle FINANCE) : `POST /factures/{id}/paiements`, `GET /factures/{id}/paiements`.
 - **À ne pas faire pour l'instant** : l'interdiction « celui qui a validé la demande ne peut pas payer », tant que l'équipe ne l'a pas décidée (point ouvert 1 du document métier).
 **Terminé quand :** facture de 12 060 000 Ar : 6 000 000 → partiellement payée ; 6 060 000 → payée ; 7 000 000 → refusé ; paiement avec des lignes de commande encore ouvertes → refusé.
+
+#### analogie pour la compréhension 
+```txt
+
+L'histoire : Le jeu du "Chat et de la Souris" avec le fournisseur
+
+1. La Commande : Ton entreprise signe un contrat avec un fournisseur : "Je t'achète 15 tonnes de sucre, mais tu me livres tout d'un coup, et je te paierai après".
+2. Le Problème : Le fournisseur arrive avec son camion, mais il n'a que 12 tonnes à donner. Il dit : "Désolé, mon autre camion est en panne, je vous livre les 3 tonnes restantes le mois prochain".
+3. La Réception : Le magasinier (Mino) accepte les 12 tonnes et valide le Bon de Réception.
+4. La Facture : Le fournisseur envoie sa facture à la comptabilité : "Voilà la facture pour les 12 tonnes livrées, payez-moi 12 060 000 Ar".
+
+🧠 C'est ici que la logique intervient !
+
+Le comptable voit la facture de 12 tonnes. Elle est juste, elle est validée. Le comptable veut envoyer l'argent.
+Mais le Directeur Financier dit : STOPIE ! 🛑
+Le Directeur Financier impose une règle stricte (PAIEMENT_PARTIEL_AUTORISE = 0). Sa logique est la suivante :
+"Si on paie ce fournisseur maintenant pour ses 12 tonnes, il aura son argent et il n'en aura plus rien à faire de nous. Il va traîner, nous oublier, et ne jamais nous livrer les 3 tonnes de sucre qui manquent pour faire tourner notre usine ! On garde l'argent comme otage tant qu'il n'a pas livré le reste."
+
+🛠️ Comment ton code traduit cette logique humaine :
+
+Quand le comptable clique sur le bouton "Payer" de ton interface, ton code exécute la logique de pensée du Directeur Financier :
+1. "Qui me demande de sortir de l'argent ?" ➔ Seule la FINANCE a le droit. Si c'est l'Acheteur, on refuse.
+2. "Est-ce que le fournisseur a fini son travail ?" ➔ Ton code appelle le service d'Aristide : aLigneOuverte(). Aristide répond : "Non, il doit encore 3 tonnes". ➔ Logique : Tu refuses le paiement. Le fournisseur attendra d'avoir tout livré.
+3. "Si le fournisseur a tout livré, est-ce que le montant est correct ?" ➔ Si la commande est enfin close, tu vérifies que le comptable ne tape pas un montant supérieur au reste à payer. S'il tape 13 000 000 Ar au lieu de 12 060 000 Ar, tu bloques.
+
+🎯 En résumé, la logique c'est :
+
+On ne donne pas d'argent à un fournisseur qui n'a pas fini de livrer la marchandise, car l'argent est le seul moyen de pression qu'a l'entreprise pour forcer le fournisseur à respecter ses engagements.
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #### `facturation/notifications-audit`
 **Dépend de :** `socle/notif-audit`.
