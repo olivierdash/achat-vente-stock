@@ -110,4 +110,17 @@ class DepartementService
             $niveau++;
         }
     }
+
+    public function trouver(int $id): array
+    {
+        $d = $this->departements->find($id);
+        if (!$d) {
+            throw new \App\Exceptions\RegleMetierException(
+                'DEPARTEMENT_INTROUVABLE',
+                'Département introuvable',
+                404
+            );
+        }
+        return $d;
+    }
 }
