@@ -10,7 +10,9 @@
 - Routes : `POST /factures`, `GET /factures`, `GET /factures/{id}`, `POST /factures/{id}/annuler`.
 **Terminé quand :** exemple du sucre : facture de 20 t → **bloquée** ; facture corrigée de 12 t à 1 005 000 Ar → **validée**, total 12 060 000 Ar ; la même facture saisie deux fois est refusée.
 
-
+```txt
+on devrait voir sur le navigateur la liste de toute les facturation avec les boutons de gestion comme blocké annullé et autre 
+```
 
 
 
@@ -35,6 +37,9 @@
 - Routes (rôle FINANCE) : `POST /factures/{id}/paiements`, `GET /factures/{id}/paiements`.
 - **À ne pas faire pour l'instant** : l'interdiction « celui qui a validé la demande ne peut pas payer », tant que l'équipe ne l'a pas décidée (point ouvert 1 du document métier).
 **Terminé quand :** facture de 12 060 000 Ar : 6 000 000 → partiellement payée ; 6 060 000 → payée ; 7 000 000 → refusé ; paiement avec des lignes de commande encore ouvertes → refusé.
+```txt
+regarde simplement dans le facturation et clique sur le bouton de saisir une facture et fait le test dnas 
+```
 
 #### analogie pour la compréhension 
 ```txt
@@ -115,6 +120,8 @@ On ne donne pas d'argent à un fournisseur qui n'a pas fini de livrer la marchan
 Pour comprendre ce module notifications-audit, imagine que ton système est un grand hôtel :
 1. La Cloche du Menu (ListeNotifications.vue) : C'est exactement comme la petite cloche sur le comptoir de la réception. Quand un autre module (par exemple Aristide aux Commandes ou Mino aux Stocks) détecte un problème ou un retard, il vient appuyer sur la cloche. Toi, à la réception, tu entends « Ding ! » et tu vois un petit chiffre rouge augmenter (ex: +1). Dès que tu lis le message, tu baisses le compteur.
 2. Le Registre d'Audit (AuditController.php) : C'est le grand registre secret de sécurité de l'hôtel. Seul le Directeur Général (DG) a le droit d'ouvrir ce tiroir. Chaque fois qu'un comptable ou un acheteur touche à de l'argent ou modifie le statut d'une facture, l'action est consignée de force à l'encre indélébile dans ce livre. Le DG peut venir à tout moment consulter ce cahier pour vérifier qu'il n'y a pas de fraude.
+
+pour les test tu dois voir 2 sur la cloche de notification 
 ```
 
 
@@ -132,7 +139,23 @@ Pour comprendre ce module notifications-audit, imagine que ton système est un g
 - `EcheanceService::verifierTout(): array` : parcourt les classes de `Config\Achat::SURVEILLANTS` (en ignorant celles qui n'existent pas encore), enregistre l'exécution (`execution_tache` : début, fin, rappels, escalades, erreurs).
 - `Commands/VerifierTaches.php` : `php spark taches:verifier`.
 - Documenter le cron : `0 * * * * cd /chemin/projet/backend && php spark taches:verifier >> writable/logs/taches.log 2>&1`.
-**Terminé quand :** exemple d'une étape urgente reçue lundi 8 h : rien à 19 h, rappel à 20 h, rien à 21 h, escalade mardi 8 h ; **lancer la commande deux fois de suite n'envoie qu'une seule notification**.
+**Terminé quand :** exemple d'une étape urgente reçue lundi 8 h : rien à 19 h, rappel à 20 h, rien à 21 h, escalade mardi 8 h ; **lancer la commande deux fois de suite n'envoie qu'une seule notification**.  
+
+**voic le traitement:** ./vendor/bin/phpunit --no-coverage /var/www/html/backend/tests/Domain/Facturation/EcheanceServiceTest.php
+```txt
+Imaginez que ce module est un Gardien de Nuit doté d'un chronomètre, qui fait sa ronde toutes les heures dans l'usine :
+1. La Ronde Globale (verifierTout) : Le gardien se lève toutes les heures (grâce au Cron de Linux). Il prend sa liste de contrôle (Config\Achat::SURVEILLANTS) pour inspecter les différents bureaux (les Stocks, les Commandes, etc.). S'il voit qu'un bureau est encore fermé ou vide (la classe du collègue n'est pas encore créée), il passe sagement au suivant sans s'arrêter.
+2. L'Alerte à Mi-Délai (Le Rappel) : Le gardien regarde un dossier reçu lundi à 8h, qui doit être traité avant mardi 8h (Délai total = 24 heures). La moitié du délai, c'est 12 heures (lundi 20h). Si le gardien passe à lundi 20h et voit que personne n'a travaillé dessus, il envoie un SMS de Rappel à l'employé concerné : « Hé, n'oublie pas ton dossier ! ».
+3. Le Carton Rouge à Minuit (L'Escalade) : Si la date limite est dépassée, le gardien s'énerve. Il déclenche une Escalade : il envoie immédiatement une notification directement sur le téléphone du Manager / Supérieur pour dénoncer le retard.
+4. La Règle anti-harcèlement (Une seule notification) : Le gardien a une mémoire. S'il repasse une heure plus tard (lundi 21h ou mardi 9h) et qu'il a déjà envoyé le Rappel ou l'Escalade, il coche sa case et n'envoie rien du tout. Il ne harcèle pas les gens avec des doublons.
+5. Le Cahier de Ronde Isolé (Une transaction par élément) : Si le gardien trouve un dossier déchiré ou illisible (erreur de code ou de BDD), il note l'erreur dans son cahier, mais il continue sa ronde pour inspecter tous les autres dossiers. Un dossier en erreur ne doit jamais bloquer le reste de l'usine.
+
+```
+
+
+
+
+
 
 
 
