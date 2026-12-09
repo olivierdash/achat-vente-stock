@@ -26,4 +26,14 @@ class UtilisateurModel extends Model
         return $this->select('utilisateur.*, roles.libelle AS role')
             ->join('roles', 'roles.id_role = utilisateur.id_role');
     }
+
+    public function premierActifDeRole(string $role, int $sauf = 0): ?array
+    {
+        return $this->avecRole()
+            ->where('roles.libelle', $role)
+            ->where('utilisateur.actif', 1)
+            ->where('utilisateur.id_utilisateur !=', $sauf)
+            ->orderBy('utilisateur.id_utilisateur', 'ASC')
+            ->first();
+    }
 }
