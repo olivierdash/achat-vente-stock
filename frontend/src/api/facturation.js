@@ -67,5 +67,46 @@ export const factureApi = {
    */
   getHistoriquePaiements(idFacture) {
     return axios.get(`${BASE_URL}/factures/${idFacture}/paiements`, obtenirConfiguration());
-  }
+  },
+
+
+  /**
+   * GET /api/v1/notifications
+   */
+  listerNotifications() {
+    return axios.get(`${BASE_URL}/notifications`, obtenirConfiguration());
+  },
+
+  /**
+   * GET /api/v1/notifications/non-lues/nombre
+   */
+  getNombreNonLues() {
+    return axios.get(`${BASE_URL}/notifications/non-lues/nombre`, obtenirConfiguration());
+  },
+
+  /**
+   * POST /api/v1/notifications/{id}/lue
+   */
+  marquerNotificationLue(id) {
+    return axios.post(`${BASE_URL}/notifications/${id}/lue`, {}, obtenirConfiguration());
+  },
+
+  /**
+   * POST /api/v1/notifications/tout-lire
+   */
+  marquerToutLu() {
+    return axios.post(`${BASE_URL}/notifications/tout-lire`, {}, obtenirConfiguration());
+  },
+
+  /**
+   * GET /api/v1/audit?type_cible=&id_cible= (Réservé au rôle DG)
+   */
+  listerLogsAudit(params = {}) {
+    return axios.get(`${BASE_URL}/audit`, {
+      ...obtenirConfiguration(),
+      params: params
+    });
+  },
+
+  
 };

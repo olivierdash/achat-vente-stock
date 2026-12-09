@@ -1,9 +1,14 @@
 <template>
   <div class="conteneur-erp">
-    <!-- Barre supérieure -->
+    <!-- Barre supérieure avec Titre, Cloche et Actions -->
     <div class="entete-page">
       <h2 class="titre-page">📂 Journal des Factures Fournisseurs</h2>
       <div class="actions-entete">
+        <!-- Insertion de la cloche de notification de votre module -->
+        <div class="zone-cloche">
+          <ListeNotifications />
+        </div>
+        
         <label class="interrupteur-demo">
           <input v-model="store.modeDemo" type="checkbox" @change="appliquerFiltres" />
           Mode démo
@@ -103,6 +108,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useFacturationStore } from '@/stores/facturation';
+// Importation de votre composant de la cloche
+import ListeNotifications from '@/components/facturation/ListeNotifications.vue';
 
 const store = useFacturationStore();
 const filtres = ref({ statut: '', id_bc: '' });
@@ -145,6 +152,7 @@ onMounted(() => {
 .entete-page { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
 .titre-page { margin: 0; font-size: 20px; color: #333; }
 .actions-entete { display: flex; align-items: center; gap: 15px; }
+.zone-cloche { display: flex; align-items: center; padding-right: 5px; }
 .interrupteur-demo { background: #e9ecef; padding: 6px 12px; border-radius: 20px; border: 1px solid #ccc; font-size: 13px; font-weight: bold; cursor: pointer; }
 .bouton-principal { background: #0d6efd; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; text-decoration: none; font-size: 13px; }
 .bloc-filtre { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 4px solid #0d6efd; }

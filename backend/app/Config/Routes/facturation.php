@@ -28,3 +28,11 @@ $routes->group('factures/(:num)', function($routes) {
     // GET /api/v1/factures/{id}/paiements : Liste des versements d'une facture
     $routes->get('paiements', 'PaiementController::index', ['filter' => 'role:FINANCE']);
 });
+
+$routes->get('notifications', 'NotificationController::index');
+$routes->get('notifications/non-lues/nombre', 'NotificationController::nombreNonLues');
+$routes->post('notifications/(:num)/lue', 'NotificationController::marquerLue/$1');
+$routes->post('notifications/tout-lire', 'NotificationController::toutLire');
+
+// Route d'audit (Sécurisée au niveau filtre par le rôle DG)
+$routes->get('audit', 'AuditController::index', ['filter' => 'role:DG']);

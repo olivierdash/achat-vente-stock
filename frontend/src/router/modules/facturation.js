@@ -21,6 +21,19 @@ export default {
       name: 'FactureDetail',
       component: () => import('@/views/facturation/FactureDetail.vue'),
       props: true
+    },
+    // =====================================================================
+    // INJECTION DES DEUX DERNIÈRES ROUTES OFFICIELLES DU MODULE
+    // =====================================================================
+    {
+      path: 'notifications',
+      name: 'NotificationsListe',
+      component: () => import('@/views/facturation/NotificationsListe.vue')
+    },
+    {
+      path: 'audit',
+      name: 'AuditListe',
+      component: () => import('@/views/facturation/AuditListe.vue')
     }
   ]
 };

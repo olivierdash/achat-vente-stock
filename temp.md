@@ -108,7 +108,14 @@ On ne donne pas d'argent à un fournisseur qui n'a pas fini de livrer la marchan
 - Routes : `GET /notifications`, `GET /notifications/non-lues/nombre`, `POST /notifications/{id}/lue`, `POST /notifications/tout-lire` (appellent `NotificationService`, **sans écrire dans la table**) ; `GET /audit?type_cible=&id_cible=` (réservé au rôle DG).
 - `ListeNotifications.vue` : la cloche du menu (avec le nombre de non lues, rafraîchi toutes les minutes), que `MainLayout.vue` d'Olivier affiche.
 **Terminé quand :** une notification créée par un autre module apparaît dans la cloche et disparaît du compteur une fois lue.
+```txt
 
+🔔 L'Analogie Simple : La cloche de l'Hôtel et le Cahier des Plaintes du Directeur
+
+Pour comprendre ce module notifications-audit, imagine que ton système est un grand hôtel :
+1. La Cloche du Menu (ListeNotifications.vue) : C'est exactement comme la petite cloche sur le comptoir de la réception. Quand un autre module (par exemple Aristide aux Commandes ou Mino aux Stocks) détecte un problème ou un retard, il vient appuyer sur la cloche. Toi, à la réception, tu entends « Ding ! » et tu vois un petit chiffre rouge augmenter (ex: +1). Dès que tu lis le message, tu baisses le compteur.
+2. Le Registre d'Audit (AuditController.php) : C'est le grand registre secret de sécurité de l'hôtel. Seul le Directeur Général (DG) a le droit d'ouvrir ce tiroir. Chaque fois qu'un comptable ou un acheteur touche à de l'argent ou modifie le statut d'une facture, l'action est consignée de force à l'encre indélébile dans ce livre. Le DG peut venir à tout moment consulter ce cahier pour vérifier qu'il n'y a pas de fraude.
+```
 
 
 
