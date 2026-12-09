@@ -7,6 +7,7 @@
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
           <input 
+            placeholder="dg@test.com"
             v-model="email" 
             type="email" 
             required 
@@ -17,6 +18,7 @@
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
           <input 
+            placeholder="password123"
             v-model="motDePasse" 
             type="password" 
             required 
