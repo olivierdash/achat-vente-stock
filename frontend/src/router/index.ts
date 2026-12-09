@@ -3,6 +3,9 @@ import { useAuthStore } from '@/stores/auth'
 import ConnexionTest from '@/views/socle/ConnexionTest.vue'
 import IntrouvableTest from '@/views/socle/IntrouvableTest.vue'
 
+// Import des routes des modules
+import { socleRoutes } from './modules/socle'
+
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/connexion' },
   
@@ -14,7 +17,8 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true }
   },
 
-  // Les routes des modules seront ajoutées ici plus tard
+  // Routes des modules
+  ...socleRoutes,
   
   // Route 404 par défaut
   { 
