@@ -13,16 +13,16 @@ use Throwable;
  */
 final class NumeroServiceTest extends CIUnitTestCase
 {
-    private BaseConnection $db;
+    private BaseConnection $connexion;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         try {
-            $this->db = \Config\Database::connect('default', false);
-            $this->db->initialize();
-            $this->db->transBegin();
+            $this->connexion = \Config\Database::connect('default', false);
+            $this->connexion->initialize();
+            $this->connexion->transBegin();
         } catch (Throwable $e) {
             $this->markTestSkipped('Base de données indisponible : ' . $e->getMessage());
         }
@@ -30,16 +30,16 @@ final class NumeroServiceTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->db)) {
-            $this->db->transRollback();
-            $this->db->close();
+        if (isset($this->connexion)) {
+            $this->connexion->transRollback();
+            $this->connexion->close();
         }
         parent::tearDown();
     }
 
     private function service(int $annee): NumeroService
     {
-        return new NumeroService($this->db, static fn (): int => $annee);
+        return new NumeroService($this->connexion, static fn (): int => $annee);
     }
 
     public function testDeuxAppelsDonnent0001Puis0002(): void
