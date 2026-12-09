@@ -1,8 +1,7 @@
 import { ROLES } from './constants'
 
-// Une entrée de menu = un module. true = le rôle voit cette entrée.
-// À ajuster au fil des modules ; c'est ICI qu'on décide, pas dans MainLayout.
-const MENUS_PAR_ROLE = {
+// Un dictionnaire qui associe un rôle à la liste des menus qu'il peut voir.
+const MENUS_PAR_ROLE: Record<string, string[]> = {
   [ROLES.DG]:         ['socle', 'demande', 'commande', 'stock', 'facturation', 'audit'],
   [ROLES.ACHAT]:      ['socle', 'demande', 'commande', 'stock'],
   [ROLES.FINANCE]:    ['socle', 'demande', 'facturation'],
@@ -10,11 +9,12 @@ const MENUS_PAR_ROLE = {
   [ROLES.EMPLOYE]:    ['demande']
 }
 
-export function peutVoir(menu, role) {
+export function peutVoir(menu: string, role: string | null): boolean {
   if (!role) return false
   return (MENUS_PAR_ROLE[role] || []).includes(menu)
 }
 
-export function menusVisibles(role) {
+export function menusVisibles(role: string | null): string[] {
+  if (!role) return []
   return MENUS_PAR_ROLE[role] || []
 }
