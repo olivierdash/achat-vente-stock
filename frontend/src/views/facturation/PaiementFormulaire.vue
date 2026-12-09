@@ -1,52 +1,43 @@
 <template>
-  <div class="container py-4">
-    <div class="mb-3">
-      <router-link :to="{ name: 'FacturesListe' }" class="text-decoration-none">← Retour au journal</router-link>
+  <div class="conteneur-erp">
+    <div class="lien-retour">
+      <router-link :to="{ name: 'FacturesListe' }" class="retour-txt">← Retour au journal</router-link>
     </div>
 
-    <div class="card shadow-sm border-0 max-w-2xl mx-auto">
-      <div class="card-header bg-primary text-white py-3">
-        <h3 class="card-title h6 mb-0">💰 Enregistrer un Règlement (Rôle FINANCE)</h3>
+    <div class="panneau-formulaire-court">
+      <div class="entete-formulaire-bleu">
+        <h3 class="titre-formulaire">💰 Enregistrer un Règlement (Rôle FINANCE)</h3>
       </div>
       
-      <div class="card-body p-4">
-        <!-- Message d'erreur global du store -->
-        <div v-if="store.erreur" class="alert alert-warning small mb-3 border-0 shadow-sm" role="alert">
+      <div class="corps-formulaire">
+        <div v-if="store.erreur" class="alerte-bancale" role="alert">
           ⚠️ {{ store.erreur }}
         </div>
 
-        <!-- Bloc récapitulatif de la facture chargée -->
-        <div v-if="store.factureCourante" class="bg-light p-3 rounded mb-4 small">
-          <div class="row g-2">
-            <div class="col-6"><strong>N° Facture :</strong> #{{ store.factureCourante.id_facture }}</div>
-            <div class="col-6"><strong>Fournisseur :</strong> {{ store.factureCourante.fournisseur_nom }}</div>
-            <div class="col-6"><strong>Référence Papier :</strong> <code>{{ store.factureCourante.reference_fournisseur }}</code></div>
-            <div class="col-6"><strong>Statut Actuel :</strong> <span class="badge bg-secondary">{{ store.factureCourante.statut }}</span></div>
-            <div class="col-10 border-top pt-2 mt-2 text-danger fw-bold fs-6">
-              Reste à décaisser : {{ (parseFloat(store.factureCourante.reste_a_payer) || 0).toLocaleString('fr-FR') }} Ar
-            </div>
+        <!-- Récapitulatif -->
+        <div v-if="store.factureCourante" class="recap-facture-zone">
+          <div class="grille-recap-ligne"><strong>N° Facture :</strong> #{{ store.factureCourante.id_facture }}</div>
+          <div class="grille-recap-ligne"><strong>Fournisseur :</strong> {{ store.factureCourante.fournisseur_nom }}</div>
+          <div class="grille-recap-ligne"><strong>Référence Papier :</strong> <code>{{ store.factureCourante.reference_fournisseur }}</code></div>
+          <div class="grille-recap-ligne"><strong>Statut Actuel :</strong> <span class="badge-statut-brute">{{ store.factureCourante.statut }}</span></div>
+          <div class="reste-a-payer-brut font-mono">
+            Reste à décaisser : {{ (parseFloat(store.factureCourante.reste_a_payer) || 0).toLocaleString('fr-FR') }} Ar
           </div>
         </div>
 
-        <!-- Formulaire de saisie financière -->
+        <!-- Saisie -->
         <form @submit.prevent="soumettrePaiement">
-          <div class="mb-3">
-            <label class="form-label fw-bold small text-secondary">Montant du versement (Ar)</label>
-            <div class="input-group">
-              <input 
-                type="text" 
-                v-model="form.montant" 
-                class="form-control" 
-                placeholder="Ex: 6000000.00" 
-                required 
-              />
-              <span class="input-group-text bg-white fw-bold">Ar</span>
+          <div class="bloc-saisie-champ">
+            <label class="label-formulaire">Montant du versement (Ar)</label>
+            <div class="input-devise-groupe">
+              <input type="text" v-model="form.montant" class="input-erp-champ align-droite font-mono" placeholder="Ex: 6000000.00" required />
+              <span class="suffixe-devise-brut">Ar</span>
             </div>
           </div>
 
-          <div class="mb-3">
-            <label class="form-label fw-bold small text-secondary">Mode de règlement</label>
-            <select v-model="form.mode" class="form-select" required>
+          <div class="bloc-saisie-champ">
+            <label class="label-formulaire">Mode de règlement</label>
+            <select v-model="form.mode" class="select-erp-champ" required>
               <option value="" disabled>-- Choisir un mode --</option>
               <option value="VIREMENT">🏦 VIREMENT</option>
               <option value="CHEQUE">🪪 CHEQUE</option>
@@ -55,25 +46,15 @@
             </select>
           </div>
 
-          <div class="mb-4">
-            <label class="form-label fw-bold small text-secondary">Référence de la transaction (Optionnel)</label>
-            <input 
-              type="text" 
-              v-model="form.reference" 
-              class="form-control" 
-              placeholder="Ex: VIR-N°992842" 
-              maxlength="50"
-            />
-            <div class="form-text xx-small">Numéro de chèque, bordereau de virement ou ID de transaction mobile.</div>
+          <div class="bloc-saisie-champ">
+            <label class="label-formulaire">Référence de la transaction (Optionnel)</label>
+            <input type="text" v-model="form.reference" class="input-erp-champ" placeholder="Ex: VIR-N°992842" maxlength="50" />
+            <div class="aide-saisie-txt">Numéro de chèque, bordereau de virement ou ID de transaction mobile.</div>
           </div>
 
-          <div class="d-flex justify-content-end gap-2 border-top pt-3">
-            <button type="button" @click="abandonner" class="btn btn-light btn-sm">Annuler</button>
-            <button 
-              type="submit" 
-              class="btn btn-success btn-sm" 
-              :disabled="enCours || !form.montant || !form.mode"
-            >
+          <div class="pied-actions-boutons">
+            <button type="button" @click="abandonner" class="bouton-abandonner">Annuler</button>
+            <button type="submit" class="bouton-payer-soumettre" :disabled="enCours || !form.montant || !form.mode">
               {{ enCours ? 'Enregistrement...' : '✅ Décaisser et Solder' }}
             </button>
           </div>
@@ -103,10 +84,8 @@ const form = ref({
 
 onMounted(async () => {
   if (idFacture) {
-    // Charge la facture ciblée pour afficher le reste à payer en temps réel
     await store.chargerFactureUnique(idFacture);
     if (store.factureCourante) {
-      // Pré-remplissage automatique avec le reste à payer exact pour aider le comptable
       form.value.montant = store.factureCourante.reste_a_payer;
     }
   }
@@ -115,7 +94,6 @@ onMounted(async () => {
 const soumettrePaiement = async () => {
   enCours.value = true;
   try {
-    // Appel de l'action synchrone du store actualisé
     await store.enregistrerPaiement(idFacture, form.value);
     alert("Le paiement a été enregistré avec succès. Les statuts et les soldes ont été mis à jour.");
     router.push({ name: 'FacturesListe' });
@@ -130,3 +108,30 @@ const abandonner = () => {
   router.push({ name: 'FacturesListe' });
 };
 </script>
+
+<style scoped>
+.conteneur-erp { font-family: Arial, sans-serif; padding: 20px; background: #f4f6f9; min-height: 100vh; }
+.retour-txt { color: #0d6efd; text-decoration: none; font-weight: bold; font-size: 14px; }
+.panneau-formulaire-court { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); max-width: 600px; margin: 15px auto 0 auto; overflow: hidden; }
+.entete-formulaire-bleu { background: #0d6efd; padding: 15px 20px; color: #fff; }
+.titre-formulaire { margin: 0; font-size: 15px; font-weight: bold; }
+.corps-formulaire { padding: 20px; }
+.recap-facture-zone { background: #f8f9fa; border: 1px solid #e0e0e0; padding: 12px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; color: #444; }
+.grille-recap-ligne { margin-bottom: 6px; }
+.badge-statut-brute { background: #6c757d; color: #fff; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 11px; }
+.reste_a_payer-brut { border-top: 1px solid #ddd; padding-top: 8px; margin-top: 8px; font-weight: bold; color: #dc3545; font-size: 15px; }
+.bloc-saisie-champ { margin-bottom: 15px; }
+.label-formulaire { display: block; font-weight: bold; font-size: 12px; color: #555; margin-bottom: 6px; }
+.input-devise-groupe { display: flex; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
+.input-erp-champ { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+.input-devise-groupe .input-erp-champ { border: none; flex: 1; }
+.suffixe-devise-brut { background: #f0f0f0; padding: 8px 15px; border-left: 1px solid #ccc; font-weight: bold; color: #555; }
+.select-erp-champ { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+.aide-saisie-txt { font-size: 11px; color: #777; margin-top: 4px; }
+.pied-actions-boutons { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #eee; padding-top: 15px; margin-top: 20px; }
+.bouton-abandonner { background: #fff; border: 1px solid #ccc; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+.bouton-payer-soumettre { background: #198754; color: #fff; border: none; padding: 8px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+.align-droite { text-align: right; }
+.font-mono { font-family: monospace; }
+.alerte-bancale { background: #fff3cd; color: #664d03; padding: 12px; border-radius: 6px; border-left: 4px solid #ffc107; margin-bottom: 15px; font-size: 13px; }
+</style>

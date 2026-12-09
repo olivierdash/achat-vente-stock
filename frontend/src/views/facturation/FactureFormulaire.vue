@@ -1,26 +1,23 @@
 <template>
-  <div class="container py-4 app-bg-container">
-    <div class="mb-3">
-      <router-link :to="{ name: 'FacturesListe' }" class="text-decoration-none fw-semibold">🔙 Retour au journal</router-link>
+  <div class="conteneur-erp">
+    <div class="lien-retour">
+      <router-link :to="{ name: 'FacturesListe' }" class="retour-txt">← Retour au journal</router-link>
     </div>
 
-    <div v-if="erreurChargement" class="alert alert-warning-custom shadow-card mb-4" role="alert">
+    <div v-if="erreurChargement" class="alerte-bancale">
       ⚠️ {{ erreurChargement }}
     </div>
 
-    <div class="card shadow-card border-0 rounded-3 overflow-hidden">
-      <div class="card-header bg-dark text-white py-3">
-        <h3 class="card-title h6 mb-0 fw-bold">
-          ✍️ Enregistrement d'une Facture Fournisseur
-        </h3>
+    <div class="panneau-formulaire">
+      <div class="entete-formulaire">
+        <h3 class="titre-formulaire">Enregistrement d'une Facture Fournisseur</h3>
       </div>
-      <div class="card-body p-4 bg-white">
+      <div class="corps-formulaire">
         <form @submit.prevent="soumettreFormulaire">
-          <!-- Entête de formulaire -->
-          <div class="row g-3 mb-4 p-3 bg-light rounded-3 border">
-            <div class="col-md-4">
-              <label class="form-label fw-bold small text-secondary">Bon de Commande lié (BC)</label>
-              <select v-model="form.id_bc" @change="chargerReceptions" class="form-select border-subtle" required>
+          <div class="grille-formulaire">
+            <div class="champ-formulaire">
+              <label class="label-formulaire">Bon de Commande lié (BC)</label>
+              <select v-model="form.id_bc" @change="chargerReceptions" class="select-erp" required>
                 <option value="">-- Choisir un BC --</option>
                 <option v-for="bc in bcsOuverts" :key="bc.id_bc" :value="bc.id_bc">
                   BC #{{ bc.id_bc }} - {{ bc.reference }} ({{ bc.fournisseur_nom }})
@@ -28,34 +25,31 @@
               </select>
             </div>
 
-            <div class="col-md-4">
-              <label class="form-label fw-bold small text-secondary">N° Référence Facture Fournisseur</label>
-              <input type="text" v-model="form.reference_fournisseur" class="form-control border-subtle" placeholder="Ex: FAC-2026-0092" required />
+            <div class="champ-formulaire">
+              <label class="label-formulaire">N° Référence Facture Fournisseur</label>
+              <input type="text" v-model="form.reference_fournisseur" class="input-erp" placeholder="Ex: FAC-2026-0092" required />
             </div>
 
-            <div class="col-md-4">
-              <label class="form-label fw-bold small text-secondary">Date d'émission de la facture</label>
-              <input type="date" v-model="form.date_facture" class="form-control border-subtle" required />
+            <div class="champ-formulaire">
+              <label class="label-formulaire">Date d'émission de la facture</label>
+              <input type="date" v-model="form.date_facture" class="input-erp" required />
             </div>
           </div>
 
-          <!-- Partie lignes de rapprochement -->
-          <div class="mb-4" v-if="form.id_bc">
-            <h5 class="h6 mb-3 text-dark fw-bold border-bottom pb-2">
-              📦 Rapprochement aux lignes de Bons de Réception
-            </h5>
-            <div class="table-responsive rounded-3 mb-3">
-              <table class="table table-borderless align-middle mb-0">
-                <thead class="table-light border-bottom">
-                  <tr class="small text-uppercase text-secondary fw-bold">
-                    <th class="p-2">Ligne de Réception (BR) & Produit</th>
-                    <th class="p-2" style="width: 240px;">P.U Facturé (Ar)</th>
-                    <th class="p-2" style="width: 180px;">Quantité Facturée</th>
-                    <th class="p-2 text-end" style="width: 220px;">Sous-total</th>
-                    <th class="p-2" style="width: 50px;"></th>
+          <div class="section-lignes" v-if="form.id_bc">
+            <h5 class="titre-section-lignes">📦 Lignes de rapprochement liées aux réceptions</h5>
+            <div class="conteneur-tableau">
+              <table class="table-saisie-lignes">
+                <thead>
+                  <tr class="table-light-header">
+                    <th>Ligne de Réception (BR) & Produit</th>
+                    <th style="width: 240px;">P.U Facturé (Ar)</th>
+                    <th style="width: 180px;">Quantité Facturée</th>
+                    <th style="width: 200px;" class="align-droite">Sous-total</th>
+                    <th style="width: 50px;"></th>
                   </tr>
                 </thead>
-                <tbody class="bg-table-body">
+                <tbody>
                   <LigneRapprochement 
                     v-for="(ligne, index) in form.lignes" 
                     :key="index"
@@ -65,9 +59,9 @@
                   />
                 </tbody>
                 <tfoot>
-                  <tr class="table-light border-top fw-bold align-middle">
-                    <td colspan="3" class="text-end p-3 text-secondary text-uppercase small">Montant Global Calculé :</td>
-                    <td class="text-end p-3 text-primary font-mono fs-5 fw-bold">
+                  <tr class="ligne-total-calcul">
+                    <td colspan="3" class="align-droite-label">Montant Global Calculé :</td>
+                    <td class="align-droite text-primary font-mono total-valeur">
                       {{ (parseFloat(totalFacture) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) }} Ar
                     </td>
                     <td></td>
@@ -76,16 +70,15 @@
               </table>
             </div>
 
-            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3 rounded-pill shadow-sm" @click="ajouterLigne">
-              ➕ Ajouter une ligne de facture
+            <button type="button" class="bouton-ajouter-ligne" @click="ajouterLigne">
+              Ajouter une ligne de facture
             </button>
           </div>
 
-          <!-- Pied de formulaire -->
-          <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-4">
-            <button type="button" @click="annulerSaisie" class="btn btn-light btn-sm px-4 fw-semibold border">Abandonner</button>
-            <button type="submit" class="btn btn-success btn-sm px-4 fw-bold shadow" :disabled="form.lignes.length === 0 || enCours">
-              🚀 Enregistrer & Rapprocher
+          <div class="pied-formulaire-actions">
+            <button type="button" @click="annulerSaisie" class="bouton-abandonner">Abandonner</button>
+            <button type="submit" class="bouton-soumettre" :disabled="form.lignes.length === 0 || enCours">
+              Enregistrer & Lancer le Rapprochement
             </button>
           </div>
         </form>
@@ -194,29 +187,30 @@ const annulerSaisie = () => {
 </script>
 
 <style scoped>
-@import url('https://jsdelivr.net');
-
-.app-bg-container {
-  background-color: #f4f6f9;
-  min-height: 100vh;
-}
-.shadow-card {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-}
-.border-subtle {
-  border: 1px solid #dee2e6;
-}
-.bg-table-body {
-  background-color: #fafafa;
-}
-.font-mono {
-  font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-.alert-warning-custom {
-  background-color: #fff3cd;
-  color: #664d03;
-  padding: 1rem;
-  border-radius: 8px;
-  border-left: 4px solid #ffc107;
-}
+.conteneur-erp { font-family: Arial, sans-serif; padding: 20px; background: #f4f6f9; min-height: 100vh; }
+.retour-txt { color: #0d6efd; text-decoration: none; font-weight: bold; font-size: 14px; }
+.panneau-formulaire { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow: hidden; margin-top: 15px; }
+.entete-formulaire { background: #212529; padding: 15px 20px; color: #fff; }
+.titre-formulaire { margin: 0; font-size: 16px; font-weight: bold; }
+.corps-formulaire { padding: 20px; }
+.grille-formulaire { display: flex; gap: 20px; background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #e0e0e0; margin-bottom: 25px; }
+.champ-formulaire { flex: 1; }
+.label-formulaire { display: block; font-weight: bold; font-size: 12px; color: #555; margin-bottom: 6px; }
+.select-erp, .input-erp { width: 100%; padding: 8px; border: 1px solid #cccccc; border-radius: 4px; box-sizing: border-box; }
+.section-lignes { margin-top: 20px; }
+.titre-section-lignes { font-size: 14px; color: #444; font-weight: bold; border-bottom: 2px solid #eee; padding-bottom: 8px; margin-bottom: 15px; }
+.conteneur-tableau { border: 1px solid #eee; border-radius: 6px; overflow: hidden; }
+.table-saisie-lignes { width: 100%; border-collapse: collapse; }
+.table-light-header th { background: #f8f9fa; padding: 10px; text-align: left; font-size: 11px; text-transform: uppercase; color: #666; border-bottom: 1px solid #ddd; }
+.ligne-total-calcul { background: #f8f9fa; font-weight: bold; }
+.align-droite-label { text-align: right; padding: 15px; font-size: 12px; color: #555; }
+.align-droite { text-align: right; padding: 15px; }
+.font-mono { font-family: monospace; }
+.total-valeur { font-size: 16px; color: #0d6efd; }
+.bouton-ajouter-ligne { background: transparent; border: 1px solid #0d6efd; color: #0d6efd; padding: 6px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 12px; margin-top: 10px; }
+.pied-formulaire-actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #eee; pt-3: 15px; margin-top: 25px; padding-top: 15px; }
+.bouton-abandonner { background: #fff; border: 1px solid #ccc; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+.bouton-soumettre { background: #198754; color: #fff; border: none; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(25,135,84,0.3); }
+.bouton-soumettre:disabled { opacity: 0.6; cursor: not-allowed; }
+.alerte-bancale { background: #fff3cd; color: #664d03; padding: 12px; border-radius: 6px; border-left: 4px solid #ffc107; margin-bottom: 15px; font-size: 14px; }
 </style>
