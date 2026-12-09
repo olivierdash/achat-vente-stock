@@ -109,6 +109,13 @@ On ne donne pas d'argent à un fournisseur qui n'a pas fini de livrer la marchan
 - `ListeNotifications.vue` : la cloche du menu (avec le nombre de non lues, rafraîchi toutes les minutes), que `MainLayout.vue` d'Olivier affiche.
 **Terminé quand :** une notification créée par un autre module apparaît dans la cloche et disparaît du compteur une fois lue.
 
+
+
+
+
+
+
+
 #### `facturation/echeance` : rappels et escalades automatiques
 **Dépend de :** `socle/notif-audit` (interface `Surveillable`) ; les quatre classes `Suivi...` arrivent avec les branches des autres (en attendant, tests avec une fausse classe).
 **Fichiers :** `Domain/Facturation/EcheanceService.php` · `Models/Facturation/ExecutionTacheModel.php` · `Commands/VerifierTaches.php` · `README.md` (ligne de cron) · `tests/Domain/Facturation/EcheanceServiceTest.php`
@@ -119,6 +126,10 @@ On ne donne pas d'argent à un fournisseur qui n'a pas fini de livrer la marchan
 - `Commands/VerifierTaches.php` : `php spark taches:verifier`.
 - Documenter le cron : `0 * * * * cd /chemin/projet/backend && php spark taches:verifier >> writable/logs/taches.log 2>&1`.
 **Terminé quand :** exemple d'une étape urgente reçue lundi 8 h : rien à 19 h, rappel à 20 h, rien à 21 h, escalade mardi 8 h ; **lancer la commande deux fois de suite n'envoie qu'une seule notification**.
+
+
+
+
 
 
 ### commande pour moi 
