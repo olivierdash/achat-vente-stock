@@ -10,7 +10,7 @@ const router = useRouter()
 const menus = computed(() => menusVisibles(auth.role))
 
 const entrees = {
-  socle:       { label: 'Socle',       to: '/socle' },
+  socle:       { label: 'Administration', to: '/departements' },
   demande:     { label: 'Demande',     to: '/demandes-achat' },
   commande:    { label: 'Commande',    to: '/bons-commande' },
   stock:       { label: 'Stock',       to: '/stock' },
@@ -29,15 +29,31 @@ function deconnecter() {
     <aside class="menu">
       <div class="logo">Projet Achat</div>
       <nav class="navigation">
-        <RouterLink
-          v-for="cle in menus"
-          :key="cle"
-          :to="entrees[cle].to"
-          class="lien"
-          active-class="lien--actif"
-        >
-          {{ entrees[cle].label }}
-        </RouterLink>
+        <template v-for="cle in menus" :key="cle">
+          <!-- Menu spécial pour le socle -->
+          <div v-if="cle === 'socle'" class="menu-groupe">
+            <div class="lien-titre">Administration</div>
+            <template v-if="auth.role === 'DG'">
+              <RouterLink to="/departements" class="lien lien--sous" active-class="lien--actif">Départements</RouterLink>
+              <RouterLink to="/utilisateurs" class="lien lien--sous" active-class="lien--actif">Utilisateurs</RouterLink>
+              <RouterLink to="/parametres" class="lien lien--sous" active-class="lien--actif">Paramètres</RouterLink>
+            </template>
+            <template v-if="auth.role === 'ACHAT'">
+              <RouterLink to="/categories" class="lien lien--sous" active-class="lien--actif">Catégories</RouterLink>
+              <RouterLink to="/produits" class="lien lien--sous" active-class="lien--actif">Produits</RouterLink>
+              <RouterLink to="/fournisseurs" class="lien lien--sous" active-class="lien--actif">Fournisseurs</RouterLink>
+            </template>
+          </div>
+          <!-- Autres menus -->
+          <RouterLink
+            v-else
+            :to="entrees[cle].to"
+            class="lien"
+            active-class="lien--actif"
+          >
+            {{ entrees[cle].label }}
+          </RouterLink>
+        </template>
       </nav>
       <div class="pied-menu">
         <div class="utilisateur" v-if="auth.utilisateur">
@@ -51,7 +67,6 @@ function deconnecter() {
 
     <main class="contenu">
       <header class="entete">
-        <!-- La cloche de notifications sera branchée ici par Toky -->
         <slot name="cloche" />
       </header>
       <div class="page">
@@ -87,12 +102,14 @@ function deconnecter() {
   display: flex;
   flex-direction: column;
   padding: 1rem 0;
+  overflow-y: auto;
 }
 .lien {
   padding: 0.8rem 1.2rem;
   color: #cbd5e1;
   text-decoration: none;
   transition: background 0.2s;
+  display: block;
 }
 .lien:hover {
   background: #334155;
@@ -144,5 +161,22 @@ function deconnecter() {
   flex: 1;
   padding: 1.5rem;
   overflow-y: auto;
+}
+
+/* Sous-menu */
+.menu-groupe {
+  margin-bottom: 0.5rem;
+}
+.lien-titre {
+  padding: 0.8rem 1.2rem 0.4rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: #94a3b8;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+}
+.lien--sous {
+  padding-left: 2rem !important;
+  font-size: 0.9rem;
 }
 </style>
