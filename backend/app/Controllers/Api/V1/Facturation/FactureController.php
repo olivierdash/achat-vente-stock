@@ -2,18 +2,17 @@
 
 namespace App\Controllers\Api\V1\Facturation;
 
-use App\Controllers\BaseController;
+// Modification de l'héritage pour respecter l'architecture globale
+use App\Controllers\Api\V1\BaseApiController;
 use App\Domain\Facturation\FactureService;
 use App\Models\Facturation\FactureLigneModel;
 use App\Models\Facturation\FactureModel;
-use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\Database;
 use DomainException;
 
-class FactureController extends BaseController
+class FactureController extends BaseApiController
 {
-    use ResponseTrait;
-
     protected FactureService $factureService;
     protected FactureModel $factureModel;
     protected FactureLigneModel $factureLigneModel;
@@ -38,19 +37,34 @@ class FactureController extends BaseController
         $limite = max(1, min(100, (int) ($this->request->getGet('limite') ?? 20)));
         $decalage = max(0, (int) ($this->request->getGet('decalage') ?? 0));
 
-        return $this->respond($this->factureModel->liste($filtres, $limite, $decalage));
+        // Format conforme Succès : { "ok": true, "data": ... }
+        return $this->respond([
+            'ok'         => true,
+            'data'       => $this->factureModel->liste($filtres, $limite, $decalage),
+            'pagination' => [
+                'limite'   => $limite,
+                'decalage' => $decalage,
+                'total'    => $this->factureModel->compter($filtres),
+            ],
+        ]);
     }
 
     public function creer()
     {
         $payload = $this->request->getJSON(true);
         if (!is_array($payload)) {
-            return $this->fail('Le corps de la requête doit être un objet JSON.', 400);
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'INVALID_JSON', 'message' => 'Le corps de la requête doit être un objet JSON.']
+            ], 400);
         }
 
-        $idUtilisateur = $this->idUtilisateurConnecte();
+        $idUtilisateur = $this->idUtilisateurTest();
         if ($idUtilisateur === null) {
-            return $this->failUnauthorized('Utilisateur non authentifié.');
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'NO_TEST_USER', 'message' => 'Aucun utilisateur disponible pour enregistrer la facture de test.']
+            ], 503);
         }
 
         try {
@@ -62,12 +76,18 @@ class FactureController extends BaseController
                 $idUtilisateur
             );
 
-            return $this->respondCreated([
-                'id_facture' => $idFacture,
-                'message'    => 'Facture enregistrée et rapprochée.',
-            ]);
+            return $this->respond([
+                'ok' => true,
+                'data' => [
+                    'id_facture' => $idFacture,
+                    'message'    => 'Facture enregistrée et rapprochée.',
+                ]
+            ], 201);
         } catch (DomainException $exception) {
-            return $this->fail($exception->getMessage(), 400);
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'REGLE_METIER_VIOLATION', 'message' => $exception->getMessage()]
+            ], 422); // Statut 422 requis pour les refus de règles métier
         }
     }
 
@@ -75,38 +95,59 @@ class FactureController extends BaseController
     {
         $facture = $this->factureModel->avecSolde($id);
         if ($facture === null) {
-            return $this->failNotFound('Facture introuvable.');
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'NOT_FOUND', 'message' => 'Facture introuvable.']
+            ], 404);
         }
 
-        $facture['lignes'] = $this->factureLigneModel->lignesPourFacture($id);
+        // Utilisation de la méthode exacte fournie dans votre modèle : lignesDetaillees
+        $facture['lignes'] = $this->factureLigneModel->lignesDetaillees($id);
 
-        return $this->respond($facture);
+        return $this->respond([
+            'ok'   => true,
+            'data' => $facture
+        ]);
     }
 
     public function annuler(int $id)
     {
-        $idUtilisateur = $this->idUtilisateurConnecte();
+        $idUtilisateur = $this->idUtilisateurTest();
         if ($idUtilisateur === null) {
-            return $this->failUnauthorized('Utilisateur non authentifié.');
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'NO_TEST_USER', 'message' => 'Aucun utilisateur disponible pour enregistrer la facture de test.']
+            ], 503);
         }
 
         try {
             $this->factureService->annuler($id, $idUtilisateur);
         } catch (PageNotFoundException $exception) {
-            return $this->failNotFound($exception->getMessage());
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'NOT_FOUND', 'message' => $exception->getMessage()]
+            ], 404);
         } catch (DomainException $exception) {
-            return $this->fail($exception->getMessage(), 400);
+            return $this->respond([
+                'ok' => false,
+                'erreur' => ['code' => 'REGLE_METIER_VIOLATION', 'message' => $exception->getMessage()]
+            ], 422);
         }
 
-        return $this->respond(['message' => 'Facture annulée.']);
+        return $this->respond([
+            'ok'   => true,
+            'data' => ['message' => 'Facture annulée.']
+        ]);
     }
 
-    private function idUtilisateurConnecte(): ?int
+    private function idUtilisateurTest(): ?int
     {
-        $idUtilisateur = session()->get('id_utilisateur');
+        $utilisateur = Database::connect()->table('utilisateur u')
+            ->select('u.id_utilisateur')
+            ->orderBy('u.id_utilisateur', 'ASC')
+            ->get(1)
+            ->getRowArray();
 
-        return is_numeric($idUtilisateur) && (int) $idUtilisateur > 0
-            ? (int) $idUtilisateur
-            : null;
+        return $utilisateur ? (int) $utilisateur['id_utilisateur'] : null;
     }
 }

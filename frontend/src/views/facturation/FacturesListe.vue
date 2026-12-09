@@ -1,31 +1,41 @@
 <template>
   <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2 class="h3 mb-0">📁 Gestion des Factures Fournisseurs</h2>
-      <router-link :to="{ name: 'FactureFormulaire' }" class="btn btn-primary">
-        ➕ Saisir une Facture
-      </router-link>
+      <h2 class="h4 mb-0">Journal des Factures Fournisseurs</h2>
+      <div class="d-flex align-items-center gap-3">
+        <label class="form-check-label">
+          <input
+            v-model="store.modeDemo"
+            class="form-check-input me-2"
+            type="checkbox"
+            @change="appliquerFiltres"
+          />
+          Mode démo
+        </label>
+        <router-link :to="{ name: 'FactureFormulaire' }" class="btn btn-primary">
+          Saisir une Facture
+        </router-link>
+      </div>
     </div>
 
-    <!-- Barre de Filtres -->
-    <div class="card shadow-sm mb-4">
-      <div class="card-body bg-light">
+    <div class="card shadow-sm mb-4 border-0">
+      <div class="card-body bg-light rounded">
         <div class="row g-3 align-items-end">
           <div class="col-md-4">
-            <label class="form-label fw-bold small">Filtrer par Statut</label>
+            <label class="form-label fw-bold small text-secondary">Filtrer par Statut</label>
             <select v-model="filtres.statut" @change="appliquerFiltres" class="form-select">
               <option value="">Tous les statuts</option>
-              <option value="SAISIE">📝 SAISIE</option>
-              <option value="BLOQUEE">❌ BLOQUEE (Erreur rapprochement)</option>
-              <option value="VALIDEE">✅ VALIDEE</option>
-              <option value="PARTIELLEMENT_PAYEE">⏳ PARTIELLEMENT PAYEE</option>
-              <option value="PAYEE">💰 PAYEE</option>
-              <option value="ANNULEE">⚫ ANNULEE</option>
+              <option value="SAISIE">SAISIE</option>
+              <option value="BLOQUEE">BLOQUEE</option>
+              <option value="VALIDEE">VALIDEE</option>
+              <option value="PARTIELLEMENT_PAYEE">PARTIELLEMENT PAYEE</option>
+              <option value="PAYEE">PAYEE</option>
+              <option value="ANNULEE">ANNULEE</option>
             </select>
           </div>
           <div class="col-md-4">
-            <label class="form-label fw-bold small">ID Fournisseur</label>
-            <input type="number" v-model.number="filtres.id_fournisseur" @input="appliquerFiltres" class="form-control" placeholder="Ex: 12" />
+            <label class="form-label fw-bold small text-secondary">ID Bon de Commande (BC)</label>
+            <input type="number" v-model.number="filtres.id_bc" @input="appliquerFiltres" class="form-control" placeholder="Ex: 100" />
           </div>
           <div class="col-md-4 text-end">
             <button @click="reinitialiserFiltres" class="btn btn-outline-secondary btn-sm">Réinitialiser</button>
@@ -34,30 +44,27 @@
       </div>
     </div>
 
-    <!-- États de chargement et erreurs -->
     <div v-if="store.chargement" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
-      <p class="mt-2 text-muted">Chargement du journal des factures...</p>
+      Chargement…
     </div>
 
-    <div v-else-if="store.erreur" class="alert alert-danger" role="alert">
-      ⚠️ Erreur : {{ store.erreur }}
+    <div v-if="store.erreur" class="alert alert-warning" role="alert">
+      ⚠️ {{ store.erreur }}
     </div>
 
-    <!-- Tableau principal -->
-    <div v-else class="card shadow-sm">
-      <div class="table-responsive">
+    <div v-if="!store.chargement" class="card shadow-sm border-0">
+      <div class="table-responsive rounded">
         <table class="table table-hover align-middle mb-0">
           <thead class="table-dark">
             <tr>
               <th>ID</th>
               <th>Fournisseur</th>
-              <th>Référence</th>
+              <th>Référence Papier</th>
               <th>Date Facture</th>
               <th>Échéance</th>
               <th class="text-end">Montant Total</th>
               <th class="text-center">Statut</th>
-              <th class="text-center">Actions</th>
+              <th class="text-center">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -66,64 +73,103 @@
               <td>{{ facture.fournisseur_nom }}</td>
               <td><code>{{ facture.reference_fournisseur }}</code></td>
               <td>{{ facture.date_facture }}</td>
-              <td>
-                <span :class="{'text-danger fw-bold': estEnRetard(facture.date_echeance) && facture.reste_a_payer > 0}">
-                  {{ facture.date_echeance }}
+              <td>{{ facture.date_echeance }}</td>
+
+              <!--<td class="text-end text-nowrap">
+                <MontantAr :valeur="facture.montant_total" class="fw-bold text-dark" />
+              </td>
+              <td class="text-center">
+                  <StatutBadge :statut="facture.statut" />
+                </td>-->
+
+                <td class="text-end text-nowrap fw-bold text-dark">
+                {{ (parseFloat(facture.montant_total) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) }} Ar
+              </td>
+              <td class="text-center">
+                <span :class="['badge', facture.statut === 'BLOQUEE' ? 'bg-danger' : 'bg-success']">
+                  {{ facture.statut }}
                 </span>
               </td>
-              <td class="text-end fw-bold">{{ Number(facture.montant_total).toLocaleString() }} Ar</td>
               <td class="text-center">
-                <span :class="badgeStatut(facture.statut)">{{ facture.statut }}</span>
-              </td>
-              <td class="text-center">
-                <router-link :to="{ name: 'FactureDetail', params: { id: facture.id_facture } }" class="btn btn-sm btn-outline-primary">
-                  🔍 Consulter / Rapprocher
+                <router-link 
+                  :to="{ name: 'FactureDetail', params: { id: facture.id_facture } }" 
+                  class="btn btn-sm btn-outline-primary"
+                >
+                 Voir / gérer
                 </router-link>
               </td>
             </tr>
             <tr v-if="store.factures.length === 0">
-              <td colspan="8" class="text-center py-4 text-muted">Aucune facture ne correspond à ces critères.</td>
+              <td colspan="8" class="text-center py-4 text-muted small">Aucune facture enregistrée.</td>
             </tr>
           </tbody>
         </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center gap-3 p-3">
+        <span class="small text-muted">
+          Factures {{ premiereFacture }}–{{ derniereFacture }} sur {{ store.totalFactures }}
+        </span>
+        <div class="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            :disabled="page === 1 || store.chargement"
+            @click="changerPage(page - 1)"
+          >
+            Précédent
+          </button>
+          <span class="small">Page {{ page }} / {{ nombrePages }}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            :disabled="page >= nombrePages || store.chargement"
+            @click="changerPage(page + 1)"
+          >
+            Suivant
+          </button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useFacturationStore } from '@/stores/facturation';
-
+//import MontantAr from '@/components/common/MontantAr.vue';
+//import StatutBadge from '@/components/common/StatutBadge.vue';
 const store = useFacturationStore();
-const filtres = ref({ statut: '', id_fournisseur: '', id_bc: '' });
+const filtres = ref({ statut: '', id_bc: '' });
+const taillePage = 20;
+const page = ref(1);
+const nombrePages = computed(() => Math.max(1, Math.ceil(store.totalFactures / taillePage)));
+const premiereFacture = computed(() => store.totalFactures === 0 ? 0 : (page.value - 1) * taillePage + 1);
+const derniereFacture = computed(() => Math.min(page.value * taillePage, store.totalFactures));
 
 const appliquerFiltres = () => {
-  store.chargerFactures(filtres.value);
+  page.value = 1;
+  chargerPage();
+};
+
+const chargerPage = () => {
+  store.chargerFactures({
+    ...filtres.value,
+    limite: taillePage,
+    decalage: (page.value - 1) * taillePage
+  });
+};
+
+const changerPage = (nouvellePage) => {
+  page.value = nouvellePage;
+  chargerPage();
 };
 
 const reinitialiserFiltres = () => {
-  filtres.value = { statut: '', id_fournisseur: '', id_bc: '' };
+  filtres.value = { statut: '', id_bc: '' };
   appliquerFiltres();
 };
 
-const badgeStatut = (statut) => {
-  const classes = {
-    SAISIE: 'badge bg-secondary',
-    BLOQUEE: 'badge bg-danger',
-    VALIDEE: 'badge bg-success',
-    PARTIELLEMENT_PAYEE: 'badge bg-warning text-dark',
-    PAYEE: 'badge bg-info text-dark',
-    ANNULEE: 'badge bg-dark'
-  };
-  return classes[statut] || 'badge bg-light text-dark';
-};
-
-const estEnRetard = (dateEcheance) => {
-  return new Date(dateEcheance) < new Date();
-};
-
 onMounted(() => {
-  store.chargerFactures();
+  chargerPage();
 });
 </script>

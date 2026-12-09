@@ -1,64 +1,72 @@
 <template>
-  <tr>
+  <tr class="align-middle">
     <td>
-      <select
+      <select 
+        v-model="localLigne.id_br_ligne" 
+        @change="mettreAJourDetails"
         class="form-select"
-        :value="modelValue.id_br_ligne"
         required
-        @change="selectionnerReception"
       >
-        <option value="">-- Choisir une réception --</option>
-        <option
-          v-for="reception in receptionsDisponibles"
-          :key="reception.id_br_ligne"
-          :value="reception.id_br_ligne"
+        <option value="" disabled>-- Choisir une ligne de réception --</option>
+        <option 
+          v-for="br in receptionsDisponibles" 
+          :key="br.id_br_ligne" 
+          :value="br.id_br_ligne"
         >
-          BR ligne #{{ reception.id_br_ligne }} — {{ reception.produit_nom }}
-          ({{ reception.quantite_facturable }} {{ reception.unite }})
+          [BR #{{ br.id_br }}] {{ br.produit_nom }} (Reste à facturer : {{ br.quantite_facturable }} {{ br.unite }})
         </option>
       </select>
     </td>
+
     <td>
-      <input
-        class="form-control text-end"
-        type="number"
-        min="0.01"
-        step="0.01"
-        required
-        :value="modelValue.prix_unitaire"
-        @input="modifier('prix_unitaire', $event.target.value)"
-      />
+      <div class="input-group">
+        <input 
+          type="number" 
+          v-model="localLigne.prix_unitaire" 
+          @input="emettreChangement"
+          class="form-control" 
+          placeholder="0.00"
+          min="0"
+          step="0.01"
+          required
+        />
+        <span class="input-group-text">Ar</span>
+      </div>
+      <small v-if="detailsBr && detailsBr.prix_bc" class="text-muted d-block mt-1">
+        Prix négocié au BC : <strong>{{ detailsBr.prix_bc }} Ar</strong>
+      </small>
     </td>
+
     <td>
-      <input
-        class="form-control text-end"
-        type="number"
+      <input 
+        type="number" 
+        v-model="localLigne.quantite_facturee" 
+        @input="emettreChangement"
+        class="form-control" 
+        placeholder="Quantité"
         min="0.001"
         step="0.001"
         required
-        :max="receptionSelectionnee?.quantite_facturable"
-        :value="modelValue.quantite_facturee"
-        @input="modifier('quantite_facturee', $event.target.value)"
       />
+      <small v-if="detailsBr" class="text-muted d-block mt-1">
+        Unité : {{ detailsBr.unite }}
+      </small>
     </td>
-    <td class="text-end">
-      {{ (Number(modelValue.quantite_facturee || 0) * Number(modelValue.prix_unitaire || 0)).toLocaleString() }} Ar
+
+    <td class="text-end fw-bold">
+      {{ calculerSousTotal }} Ar
     </td>
+
     <td class="text-center">
-      <button
-        type="button"
-        class="btn btn-sm btn-outline-danger"
-        aria-label="Supprimer cette ligne"
-        @click="$emit('supprimer')"
-      >
-        ×
+      <button type="button" class="btn btn-outline-danger btn-sm" @click="$emit('supprimer')">
+        🗑️
       </button>
     </td>
   </tr>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -67,24 +75,34 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'supprimer']);
 
-const receptionSelectionnee = computed(() =>
-  props.receptionsDisponibles.find(
-    reception => String(reception.id_br_ligne) === String(props.modelValue.id_br_ligne)
-  )
-);
+const localLigne = ref({ ...props.modelValue });
+const detailsBr = ref(null);
 
-function modifier(champ, valeur) {
-  emit('update:modelValue', { ...props.modelValue, [champ]: valeur });
-}
+const calculerSousTotal = computed(() => {
+  const qte = parseFloat(localLigne.value.quantite_facturee) || 0;
+  const pu = parseFloat(localLigne.value.prix_unitaire) || 0;
+  return (qte * pu).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+});
 
-function selectionnerReception(event) {
-  const id = event.target.value;
-  const reception = props.receptionsDisponibles.find(item => String(item.id_br_ligne) === id);
+const mettreAJourDetails = () => {
+  const cible = props.receptionsDisponibles.find(
+    (reception) => Number(reception.id_br_ligne) === Number(localLigne.value.id_br_ligne)
+  );
+  if (cible) {
+    detailsBr.value = cible;
+    localLigne.value.prix_unitaire = cible.prix_bc;
+    localLigne.value.quantite_facturee = cible.quantite_facturable;
+  } else {
+    detailsBr.value = null;
+  }
+  emettreChangement();
+};
 
-  emit('update:modelValue', {
-    ...props.modelValue,
-    id_br_ligne: id,
-    prix_unitaire: reception?.prix_bc ?? props.modelValue.prix_unitaire
-  });
-}
+const emettreChangement = () => {
+  emit('update:modelValue', { ...localLigne.value });
+};
+
+watch(() => props.modelValue, (newVal) => {
+  localLigne.value = { ...newVal };
+}, { deep: true });
 </script>

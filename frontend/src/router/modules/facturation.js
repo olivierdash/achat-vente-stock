@@ -1,6 +1,10 @@
+import { h } from 'vue';
+import { RouterView } from 'vue-router';
+
 export default {
   path: '/facturation',
-  component: () => import('@/layouts/DashboardLayout.vue'), // Ou votre layout par défaut
+  // Syntaxe officielle Vue 3 pour créer un conteneur de routes enfants à la volée
+  component: { render: () => h(RouterView) },
   children: [
     {
       path: '',

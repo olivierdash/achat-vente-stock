@@ -4,6 +4,7 @@ namespace App\Models\Facturation;
 
 use CodeIgniter\Model;
 use DomainException;
+use RuntimeException;
 
 /**
  * Table `facture_ligne` : une ligne de facture, liée à une ligne de bon de réception.
@@ -30,29 +31,56 @@ class FactureLigneModel extends Model
     public function insererLignes(int $idFacture, array $lignes): void
     {
         $lots = [];
+        $receptions = [];
 
         foreach ($lignes as $ligne) {
             if (
                 !isset($ligne['id_br_ligne'], $ligne['quantite_facturee'], $ligne['prix_unitaire'])
                 || !is_numeric($ligne['id_br_ligne'])
                 || (int) $ligne['id_br_ligne'] < 1
-                || !is_numeric($ligne['quantite_facturee'])
-                || !is_numeric($ligne['prix_unitaire'])
+                || !$this->estDecimal($ligne['quantite_facturee'], 3)
+                || !$this->estDecimal($ligne['prix_unitaire'], 2)
             ) {
                 throw new DomainException('Chaque ligne de facture doit avoir une réception, une quantité et un prix valides.');
             }
 
+            $idBrLigne = (int) $ligne['id_br_ligne'];
+            if (isset($receptions[$idBrLigne])) {
+                throw new DomainException('Une même ligne de réception ne peut apparaître qu’une fois sur une facture.');
+            }
+            if (bccomp((string) $ligne['quantite_facturee'], '0', 3) <= 0
+                || bccomp((string) $ligne['prix_unitaire'], '0', 2) < 0) {
+                throw new DomainException('La quantité doit être positive et le prix ne peut pas être négatif.');
+            }
+            $receptions[$idBrLigne] = true;
+
             $lots[] = [
                 'id_facture'        => $idFacture,
-                'id_br_ligne'       => (int) $ligne['id_br_ligne'],
+                'id_br_ligne'       => $idBrLigne,
                 'quantite_facturee' => $ligne['quantite_facturee'],
                 'prix_unitaire'     => $ligne['prix_unitaire'],
             ];
         }
 
         if ($lots !== []) {
-            $this->insertBatch($lots);
+            $idsReception = array_column($lots, 'id_br_ligne');
+            $receptionsExistantes = $this->db->table('bon_reception_ligne')
+                ->whereIn('id_br_ligne', $idsReception)
+                ->countAllResults();
+            if ($receptionsExistantes !== count($idsReception)) {
+                throw new DomainException('Une ligne de réception spécifiée est introuvable.');
+            }
+
+            if ($this->insertBatch($lots) === false) {
+                throw new RuntimeException('Les lignes de facture n’ont pas pu être enregistrées.');
+            }
         }
+    }
+
+    private function estDecimal(mixed $valeur, int $decimales): bool
+    {
+        return is_scalar($valeur)
+            && preg_match(sprintf('/^\\d+(?:\\.\\d{1,%d})?$/D', $decimales), (string) $valeur) === 1;
     }
 
     public function lignesPourFacture(int $idFacture): array

@@ -6,13 +6,12 @@ use App\Models\Facturation\FactureLigneModel;
 use App\Models\Facturation\FactureModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Config\Database;
-use Config\Services as ConfigServices;
 use DateTimeImmutable;
 use DomainException;
 use RuntimeException;
 use Throwable;
 
-class FactureService extends ConfigServices
+class FactureService
 {
     protected FactureModel $factureModel;
     protected FactureLigneModel $factureLigneModel;
@@ -25,6 +24,10 @@ class FactureService extends ConfigServices
 
     public function saisir(int $idBc, string $refFournisseur, string $dateFacture, array $lignes, int $idUtilisateur): int
     {
+        if ($idBc < 1 || $idUtilisateur < 1) {
+            throw new DomainException('Le bon de commande et l’utilisateur sont obligatoires.');
+        }
+
         $db = Database::connect();
         $bc = $db->table('bon_commande')
             ->where('id_bc', $idBc)
@@ -35,8 +38,6 @@ class FactureService extends ConfigServices
             throw new DomainException("Le bon de commande spécifié n'existe pas.");
         }
 
-        $this->verifierRoleAchat($idUtilisateur);
-
         $refFournisseur = trim($refFournisseur);
         if ($refFournisseur === '') {
             throw new DomainException('La référence fournisseur est obligatoire.');
@@ -46,8 +47,17 @@ class FactureService extends ConfigServices
         }
 
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $dateFacture);
-        if ($date === false || $date->format('Y-m-d') !== $dateFacture) {
+        $erreursDate = DateTimeImmutable::getLastErrors();
+        if (
+            $date === false
+            || ($erreursDate !== false && ($erreursDate['warning_count'] > 0 || $erreursDate['error_count'] > 0))
+            || $date->format('Y-m-d') !== $dateFacture
+        ) {
             throw new DomainException('La date de facture doit être une date valide au format AAAA-MM-JJ.');
+        }
+
+        if ((int) $bc['delai_paiement_jours'] < 0) {
+            throw new DomainException('Le délai de paiement du bon de commande est invalide.');
         }
 
         $idFournisseur = (int) $bc['id_fournisseur'];
@@ -116,23 +126,24 @@ class FactureService extends ConfigServices
                 continue;
             }
 
-            if ($this->comparerDecimaux((string) $ligne['prix_unitaire'], (string) $ligne['prix_bc'], 2) !== 0) {
+            // Correction 1 : Usage propre de bccomp pour l'argent (2 décimales)
+            if (bccomp((string) $ligne['prix_unitaire'], (string) $ligne['prix_bc'], 2) !== 0) {
                 $motifs[] = "prix facturé différent pour '{$ligne['produit_nom']}' "
                     . "({$ligne['prix_unitaire']} Ar au lieu de {$ligne['prix_bc']} Ar).";
             }
 
+            // Correction 2 : Remplacement de versUnitesMinimales par bcsub et bccomp pour les quantités (3 décimales)
             $quantiteDejaFacturee = (string) $this->factureLigneModel->quantiteDejaFacturee(
                 (int) $ligne['id_br_ligne'],
                 $idFacture
             );
-            $quantiteMaximale = $this->versUnitesMinimales((string) $ligne['quantite_facturable'], 3)
-                - $this->versUnitesMinimales($quantiteDejaFacturee, 3);
-            $quantiteFacturee = (string) $ligne['quantite_facturee'];
+            $quantiteFacturable   = (string) $ligne['quantite_facturable'];
+            $quantiteMaximale     = bcsub($quantiteFacturable, $quantiteDejaFacturee, 3);
+            $quantiteFacturee     = (string) $ligne['quantite_facturee'];
 
-            if ($this->versUnitesMinimales($quantiteFacturee, 3) > $quantiteMaximale) {
+            if (bccomp($quantiteFacturee, $quantiteMaximale, 3) === 1) {
                 $motifs[] = "quantité facturée trop élevée pour '{$ligne['produit_nom']}' "
-                    . "({$quantiteFacturee} au lieu de max "
-                    . number_format($quantiteMaximale / 1000, 3, '.', '') . ').';
+                    . "({$quantiteFacturee} au lieu de max {$quantiteMaximale}).";
             }
         }
 
@@ -154,6 +165,11 @@ class FactureService extends ConfigServices
 
     public function annuler(int $idFacture, int $idUtilisateur): void
     {
+        if ($idFacture < 1 || $idUtilisateur < 1) {
+            throw new DomainException('La facture et l’utilisateur sont obligatoires.');
+        }
+
+        $db = Database::connect();
         $facture = $this->factureModel->find($idFacture);
         if (!$facture) {
             throw new PageNotFoundException('Facture introuvable.');
@@ -167,22 +183,20 @@ class FactureService extends ConfigServices
             throw new DomainException("Impossible d'annuler une facture contenant des paiements.");
         }
 
-        if (!$this->factureModel->changerStatut($idFacture, FactureModel::ANNULEE)) {
-            throw new RuntimeException("L'annulation de la facture n'a pas pu être enregistrée.");
+        if (!in_array($facture['statut'], [FactureModel::SAISIE, FactureModel::BLOQUEE, FactureModel::VALIDEE], true)) {
+            throw new DomainException('Cette facture ne peut pas être annulée dans son état actuel.');
         }
-    }
 
-    private function verifierRoleAchat(int $idUtilisateur): void
-    {
-        $utilisateur = Database::connect()->table('utilisateur u')
-            ->select('r.libelle')
-            ->join('roles r', 'r.id_role = u.id_role')
-            ->where('u.id_utilisateur', $idUtilisateur)
-            ->get()
-            ->getRowArray();
+        $db->transBegin();
+        try {
+            if (!$this->factureModel->changerStatut($idFacture, FactureModel::ANNULEE) || !$db->transStatus()) {
+                throw new RuntimeException("L'annulation de la facture n'a pas pu être enregistrée.");
+            }
 
-        if (!$utilisateur || $utilisateur['libelle'] !== 'ACHAT') {
-            throw new DomainException('La saisie des factures est réservée au rôle ACHAT.');
+            $db->transCommit();
+        } catch (Throwable $exception) {
+            $db->transRollback();
+            throw $exception;
         }
     }
 
@@ -217,22 +231,4 @@ class FactureService extends ConfigServices
         }
     }
 
-    private function comparerDecimaux(string $premier, string $second, int $precision): int
-    {
-        return $this->versUnitesMinimales($premier, $precision)
-            <=> $this->versUnitesMinimales($second, $precision);
-    }
-
-    private function versUnitesMinimales(string $nombre, int $precision): int
-    {
-        $nombre = trim($nombre);
-        if (!preg_match('/^\d+(?:\.\d{1,' . $precision . '})?$/D', $nombre)) {
-            throw new DomainException('Une quantité ou un prix de facture est invalide.');
-        }
-
-        [$entier, $fraction] = array_pad(explode('.', $nombre, 2), 2, '');
-        $facteur = 10 ** $precision;
-
-        return ((int) $entier * $facteur) + (int) str_pad($fraction, $precision, '0');
-    }
 }

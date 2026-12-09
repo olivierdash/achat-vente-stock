@@ -77,6 +77,19 @@ class FactureModel extends Model
             ->findAll($limite, $decalage);
     }
 
+    public function compter(array $filtres = []): int
+    {
+        $requete = $this->db->table($this->table);
+
+        foreach (['statut', 'id_fournisseur', 'id_bc'] as $champ) {
+            if (isset($filtres[$champ]) && $filtres[$champ] !== '') {
+                $requete->where($champ, $filtres[$champ]);
+            }
+        }
+
+        return $requete->countAllResults();
+    }
+
     
     /**
      * Change le statut. Le motif ne sert que pour BLOQUEE :

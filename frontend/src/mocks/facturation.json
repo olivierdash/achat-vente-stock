@@ -1,0 +1,89 @@
+{
+  "factures": [
+  {
+    "id_facture": 1,
+    "reference_fournisseur": "FAC-SUCRE-20T",
+    "id_bc": 100,
+    "id_fournisseur": 1,
+    "date_facture": "2026-12-01",
+    "date_reception": "2026-12-08 20:44:55",
+    "date_echeance": "2026-12-31",
+    "statut": "BLOQUEE",
+    "motif_blocage": "Quantité facturée trop élevée pour 'Sucre Blanc Premium' (20.000 au lieu de max 12.000).",
+    "id_saisi_par": 1,
+    "fournisseur_nom": "Fournisseur Sucre SA",
+    "bc_reference": "BC-2026-0001",
+    "montant_total": "20100000.00",
+    "montant_paye": "0.00",
+    "reste_a_payer": "20100000.00"
+  },
+  {
+    "id_facture": 2,
+    "reference_fournisseur": "FAC-SUCRE-12T",
+    "id_bc": 100,
+    "id_fournisseur": 1,
+    "date_facture": "2026-12-02",
+    "date_reception": "2026-12-08 21:10:00",
+    "date_echeance": "2027-01-01",
+    "statut": "VALIDEE",
+    "motif_blocage": null,
+    "id_saisi_par": 1,
+    "fournisseur_nom": "Fournisseur Sucre SA",
+    "bc_reference": "BC-2026-0001",
+    "montant_total": "12060000.00",
+    "montant_paye": "0.00",
+    "reste_a_payer": "12060000.00"
+  },
+  {
+    "id_facture": 3,
+    "reference_fournisseur": "FAC-A-ANNULER",
+    "id_bc": 100,
+    "id_fournisseur": 1,
+    "date_facture": "2026-12-01",
+    "date_reception": "2026-12-08 20:44:55",
+    "date_echeance": "2026-12-31",
+    "statut": "ANNULEE",
+    "motif_blocage": null,
+    "id_saisi_par": 1,
+    "fournisseur_nom": "Fournisseur Sucre SA",
+    "bc_reference": "BC-2026-0001",
+    "montant_total": "10050000.00",
+    "montant_paye": "0.00",
+    "reste_a_payer": "10050000.00"
+  },
+  {
+    "id_facture": 4,
+    "reference_fournisseur": "FAC-BÉTON-094",
+    "id_bc": 105,
+    "id_fournisseur": 3,
+    "date_facture": "2026-11-15",
+    "date_reception": "2026-11-16 10:00:00",
+    "date_echeance": "2026-12-15",
+    "statut": "PAYEE",
+    "motif_blocage": null,
+    "id_saisi_par": 2,
+    "fournisseur_nom": "Madagascar Matériaux",
+    "bc_reference": "BC-2026-0042",
+    "montant_total": "4500000.00",
+    "montant_paye": "4500000.00",
+    "reste_a_payer": "0.00"
+  }
+  ],
+  "bons_commande": [
+    {
+      "id_bc": 100,
+      "reference": "BC-2026-0001",
+      "fournisseur_nom": "Fournisseur Sucre SA"
+    }
+  ],
+  "receptions": [
+    {
+      "id_br": 400,
+      "id_br_ligne": 500,
+      "produit_nom": "Sucre blanc",
+      "unite": "tonne",
+      "quantite_facturable": "12.000",
+      "prix_bc": "1005000.00"
+    }
+  ]
+}

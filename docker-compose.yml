@@ -2,31 +2,34 @@
 services:
   # Serveur PHP + Apache
   app:
-    
     image: php-for-framework:8.4
     container_name: backendAVS
     ports:
       - "8080:80"
     environment:
-      - mysql_username=root
-      - mysql_password= 
-      - mysql_port=3306
-      - mysql_host=mysql
-      - mysql_db=avs
-    volumes: 
+      mysql_username: root
+      mysql_password: ""
+      mysql_port: "3306"
+      mysql_host: mysql
+      mysql_db: avs
+    volumes:
       - type: bind
         source: ${USERPROFILE}\.ssh
         target: /root/.ssh
         read_only: true
-        
+
       - type: bind
         source: .
         target: /var/www/html
 
       - type: bind
+        source: ./docker/apache/000-default.conf
+        target: /etc/apache2/sites-available/000-default.conf
+
+      - type: bind
         source: ./backend
         target: /backend
-      
+
       - type: volume
         source: extension
         target: /root/.vscode-server/extensions
@@ -42,12 +45,12 @@ services:
     networks:
       - dev-network
       - database-network
-      
 
 # instance de la seconde images pour l'utilisation de javascript dans le projet
   javascript-module:
     image: javascript:1.0
     container_name: frontendAVS
+    working_dir: /app
     ports:
       - "3010:3000"
     volumes:
@@ -71,29 +74,24 @@ services:
         target: /root/.npm
         volume:
           subpath: avs/npm-cache
-      
-    command: npm run dev -- --host 0.0.0.0
+
     networks:
       - database-network
       - dev-network
-    
+
 networks:
   dev-network:
     external: true
     name: dev-network
   database-network:
     external: true
-    name: database-network 
+    name: database-network
 
 volumes:
-  extension: 
+  extension:
     name: extension
     external: true
   volume-web:
     name: volume-web
     external: true
-  
-# docker run --rm --entrypoint sh -v volume-web:/data alpine -c 
-# "mkdir -p /data/avs/php-cache &&
-#  mkdir -p /data/avs/npm-cache"
 #

@@ -194,11 +194,11 @@ class Database extends Config
     {
         parent::__construct();
 
-        $this->default['hostname'] = (string) env('mysql_host', $this->default['hostname']);
-        $this->default['username'] = (string) env('mysql_username', $this->default['username']);
-        $this->default['password'] = (string) env('mysql_password', $this->default['password']);
-        $this->default['database'] = (string) env('mysql_db', $this->default['database']);
-        $this->default['port']     = (int) env('mysql_port', $this->default['port']);
+        $this->default['hostname'] = (string) env('database.default.hostname', env('mysql_host', $this->default['hostname']));
+        $this->default['username'] = (string) env('database.default.username', env('mysql_username', $this->default['username']));
+        $this->default['password'] = (string) env('database.default.password', env('mysql_password', $this->default['password']));
+        $this->default['database'] = (string) env('database.default.database', env('mysql_db', $this->default['database']));
+        $this->default['port']     = (int) env('database.default.port', env('mysql_port', $this->default['port']));
 
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that

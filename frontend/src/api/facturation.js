@@ -1,44 +1,57 @@
+import axios from 'axios';
+
+// Configuration de la base URL pointant vers le conteneur backend
 const BASE_URL = '/api/v1';
 
-async function traiterReponse(response) {
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message = errorData.messages?.error || `Erreur HTTP: ${response.status}`;
-    throw new Error(message);
-  }
-  return response.json();
+function obtenirConfiguration() {
+  return {
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    }
+  };
 }
 
 export const factureApi = {
-  // POST /api/v1/factures
-  async saisir(donneesFacture) {
-    const response = await fetch(`${BASE_URL}/factures`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(donneesFacture)
+  bonsCommande() {
+    return axios.get('/api/v1/bons-commande', obtenirConfiguration());
+  },
+
+  receptions(idBc) {
+    return axios.get('/api/v1/bons-reception', {
+      ...obtenirConfiguration(),
+      params: { id_bc: idBc }
     });
-    return traiterReponse(response);
   },
-  
-  // GET /api/v1/factures
-  async liste(filtres = {}) {
-    const params = new URLSearchParams(filtres).toString();
-    const query = params ? `?${params}` : '';
-    const response = await fetch(`${BASE_URL}/factures${query}`);
-    return traiterReponse(response);
-  },
-  
-  // GET /api/v1/factures/{id}
-  async getById(id) {
-    const response = await fetch(`${BASE_URL}/factures/${id}`);
-    return traiterReponse(response);
-  },
-  
-  // POST /api/v1/factures/{id}/annuler
-  async annuler(id) {
-    const response = await fetch(`${BASE_URL}/factures/${id}/annuler`, {
-      method: 'POST'
+
+  /**
+   * GET /api/v1/factures
+   */
+  liste(filtres = {}) {
+    return axios.get(`${BASE_URL}/factures`, {
+      ...obtenirConfiguration(),
+      params: filtres
     });
-    return traiterReponse(response);
+  },
+
+  /**
+   * GET /api/v1/factures/{id}
+   */
+  getById(id) {
+    return axios.get(`${BASE_URL}/factures/${id}`, obtenirConfiguration());
+  },
+
+  /**
+   * POST /api/v1/factures
+   */
+  saisir(donneesFacture) {
+    return axios.post(`${BASE_URL}/factures`, donneesFacture, obtenirConfiguration());
+  },
+
+  /**
+   * POST /api/v1/factures/{id}/annuler
+   */
+  annuler(id) {
+    return axios.post(`${BASE_URL}/factures/${id}/annuler`, {}, obtenirConfiguration());
   }
 };
