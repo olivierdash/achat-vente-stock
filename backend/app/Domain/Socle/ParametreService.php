@@ -18,7 +18,7 @@ class ParametreService
     public function __construct(?ParametreModel $parametres = null, ?Closure $lireCategorie = null)
     {
         $this->parametres    = $parametres ?? new ParametreModel();
-        $this->lireCategorie = $lireCategorie ?? static fn (int $id): ?array => \Config\Database::connect()
+        $this->lireCategorie = $lireCategorie ?? static fn(int $id): ?array => \Config\Database::connect()
             ->table('categorie_produit')
             ->where('id_categorie', $id)
             ->get()
@@ -67,5 +67,10 @@ class ParametreService
             'pct'     => $pct !== null ? (string) $pct : $this->get('SEUIL_ECART_PCT'),
             'montant' => $montant !== null ? (string) $montant : $this->get('SEUIL_ECART_MONTANT'),
         ];
+    }
+
+    public function lister(): array
+    {
+        return $this->parametres->orderBy('cle', 'ASC')->findAll();
     }
 }
