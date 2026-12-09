@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import ConnexionTest from '@/views/socle/ConnexionTest.vue'
+import IntrouvableTest from '@/views/socle/IntrouvableTest.vue'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/connexion' },
@@ -8,7 +10,7 @@ const routes: RouteRecordRaw[] = [
   { 
     path: '/connexion', 
     name: 'connexion', 
-    component: { template: '<div style="padding:2rem;">Page de connexion (test)</div>' },
+    component: ConnexionTest,
     meta: { public: true }
   },
 
@@ -18,7 +20,7 @@ const routes: RouteRecordRaw[] = [
   { 
     path: '/:pathMatch(.*)*', 
     name: 'introuvable', 
-    component: { template: '<div style="padding:2rem;">Page introuvable</div>' } 
+    component: IntrouvableTest
   }
 ]
 
