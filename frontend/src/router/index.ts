@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import ConnexionTest from '@/views/socle/ConnexionTest.vue'
-import IntrouvableTest from '@/views/socle/IntrouvableTest.vue'
+import Connexion from '@/views/socle/Connexion.vue'
+import Introuvable from '@/views/socle/Introuvable.vue'
 
 // Import des routes des modules
 import { socleRoutes } from './modules/socle'
@@ -9,11 +9,10 @@ import { socleRoutes } from './modules/socle'
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/connexion' },
   
-  // Route temporaire pour tester, en attendant la vraie Connexion.vue d'ecrans-socle
   { 
     path: '/connexion', 
     name: 'connexion', 
-    component: ConnexionTest,
+    component: Connexion,
     meta: { public: true }
   },
 
@@ -24,7 +23,7 @@ const routes: RouteRecordRaw[] = [
   { 
     path: '/:pathMatch(.*)*', 
     name: 'introuvable', 
-    component: IntrouvableTest
+    component: Introuvable
   }
 ]
 
