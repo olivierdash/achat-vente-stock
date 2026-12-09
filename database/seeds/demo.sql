@@ -29,13 +29,13 @@ INSERT INTO departement (id_departement, titre, id_departement_parent) VALUES
 -- 3. Utilisateurs (mot de passe = password123)
 -- Hash généré avec password_hash('password123', PASSWORD_DEFAULT)
 INSERT INTO utilisateur (id_utilisateur, nom, email, mot_de_passe, id_role, id_departement, actif) VALUES
-(1, 'Rasoa (DG)', 'dg@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 4, 1, 1),
-(2, 'Rasoa (Prod)', 'prod@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 1, 2, 1),
-(3, 'Rakoto (Atelier)', 'atelier@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 1, 3, 1),
-(4, 'Jean (Atelier)', 'jean@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 1, 3, 1),
-(5, 'Achat1', 'achat@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 2, 5, 1),
-(6, 'Magasinier1', 'magasinier@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 5, 6, 1),
-(7, 'Finance1', 'finance@test.com', '$2y$10$e8/1X.Oq9uT.r3Z1e.O8u.P5V.3Z1e.O8u.P5V.3Z1e.O8u.P5V.', 3, 7, 1);
+(1, 'Rasoa (DG)', 'dg@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 4, 1, 1),
+(2, 'Rasoa (Prod)', 'prod@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 1, 2, 1),
+(3, 'Rakoto (Atelier)', 'atelier@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 1, 3, 1),
+(4, 'Jean (Atelier)', 'jean@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 1, 3, 1),
+(5, 'Achat1', 'achat@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 2, 5, 1),
+(6, 'Magasinier1', 'magasinier@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 5, 6, 1),
+(7, 'Finance1', 'finance@test.com', '$2y$10$opB4fXJjAZ6bq.bxPY6ru.UEt4UZp7QTw6VSugsIZU/M1mB0LXc3W.', 3, 7, 1);
 
 -- 4. Managers (après insertion des utilisateurs)
 UPDATE departement SET id_manager = 2 WHERE id_departement = 2; -- Prod = Rasoa
