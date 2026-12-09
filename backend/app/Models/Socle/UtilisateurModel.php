@@ -36,4 +36,13 @@ class UtilisateurModel extends Model
             ->orderBy('utilisateur.id_utilisateur', 'ASC')
             ->first();
     }
+
+    public function tousActifsDeRole(string $role, int $sauf = 0): array
+    {
+        return $this->avecRole()
+            ->where('roles.libelle', $role)
+            ->where('utilisateur.actif', 1)
+            ->where('utilisateur.id_utilisateur !=', $sauf)
+            ->findAll();
+    }
 }
