@@ -30,11 +30,10 @@ services:
         source: ./backend
         target: /backend
 
+      
       - type: volume
         source: extension
         target: /root/.vscode-server/extensions
-        volume:
-          subpath: php
 
       - type: volume
         source: volume-web
@@ -67,8 +66,6 @@ services:
       - type: volume
         source: extension
         target: /root/.vscode-server/extensions
-        volume:
-          subpath: javascript
 
       - type: volume
         source: volume-web
