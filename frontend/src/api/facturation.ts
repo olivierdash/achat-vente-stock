@@ -1,112 +1,78 @@
 import axios from 'axios';
+import type { AxiosResponse } from 'axios';
 
-// Configuration de la base URL pointant vers le conteneur backend
 const BASE_URL = '/api/v1';
 
 function obtenirConfiguration() {
+  const token = localStorage.getItem('token_jwt'); // Jeton JWT d'Olivier
   return {
     headers: {
       'Content-Type': 'application/json',
-      'Accept': 'application/json'
+      'Accept': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     }
   };
 }
 
 export const factureApi = {
-  bonsCommande() {
+  bonsCommande(): Promise<AxiosResponse> {
     return axios.get('/api/v1/bons-commande', obtenirConfiguration());
   },
 
-  receptions(idBc) {
+  receptions(idBc: number): Promise<AxiosResponse> {
     return axios.get('/api/v1/bons-reception', {
       ...obtenirConfiguration(),
       params: { id_bc: idBc }
     });
   },
 
-  /**
-   * GET /api/v1/factures
-   */
-  liste(filtres = {}) {
+  liste(filtres: Record<string, any> = {}): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/factures`, {
       ...obtenirConfiguration(),
       params: filtres
     });
   },
 
-  /**
-   * GET /api/v1/factures/{id}
-   */
-  getById(id) {
+  getById(id: number): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/factures/${id}`, obtenirConfiguration());
   },
 
-  /**
-   * POST /api/v1/factures
-   */
-  saisir(donneesFacture) {
+  saisir(donneesFacture: Record<string, any>): Promise<AxiosResponse> {
     return axios.post(`${BASE_URL}/factures`, donneesFacture, obtenirConfiguration());
   },
 
-  /**
-   * POST /api/v1/factures/{id}/annuler
-   */
-  annuler(id) {
+  annuler(id: number): Promise<AxiosResponse> {
     return axios.post(`${BASE_URL}/factures/${id}/annuler`, {}, obtenirConfiguration());
   },
 
-   /**
-   * POST /api/v1/factures/{id}/paiements
-   */
-  enregistrerPaiement(idFacture, donneesPaiement) {
+  enregistrerPaiement(idFacture: number, donneesPaiement: Record<string, any>): Promise<AxiosResponse> {
     return axios.post(`${BASE_URL}/factures/${idFacture}/paiements`, donneesPaiement, obtenirConfiguration());
   },
 
-  /**
-   * GET /api/v1/factures/{id}/paiements
-   */
-  getHistoriquePaiements(idFacture) {
+  getHistoriquePaiements(idFacture: number): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/factures/${idFacture}/paiements`, obtenirConfiguration());
   },
 
-
-  /**
-   * GET /api/v1/notifications
-   */
-  listerNotifications() {
+  listerNotifications(): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/notifications`, obtenirConfiguration());
   },
 
-  /**
-   * GET /api/v1/notifications/non-lues/nombre
-   */
-  getNombreNonLues() {
+  getNombreNonLues(): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/notifications/non-lues/nombre`, obtenirConfiguration());
   },
 
-  /**
-   * POST /api/v1/notifications/{id}/lue
-   */
-  marquerNotificationLue(id) {
+  marquerNotificationLue(id: number): Promise<AxiosResponse> {
     return axios.post(`${BASE_URL}/notifications/${id}/lue`, {}, obtenirConfiguration());
   },
 
-  /**
-   * POST /api/v1/notifications/tout-lire
-   */
-  marquerToutLu() {
+  marquerToutLu(): Promise<AxiosResponse> {
     return axios.post(`${BASE_URL}/notifications/tout-lire`, {}, obtenirConfiguration());
   },
 
-  /**
-   * GET /api/v1/audit?type_cible=&id_cible= (Réservé au rôle DG)
-   */
-  listerLogsAudit(params = {}) {
+  listerLogsAudit(params: Record<string, any> = {}): Promise<AxiosResponse> {
     return axios.get(`${BASE_URL}/audit`, {
       ...obtenirConfiguration(),
       params: params
     });
-  },
-
-  
+  }
 };
