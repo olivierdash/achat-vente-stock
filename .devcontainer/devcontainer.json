@@ -1,0 +1,42 @@
+{
+  "name": "Full Stack PHP Dev Environment",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/var/www/html",
+
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        
+      ],
+      "settings": {
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
+        },
+        "editor.suggestOnTriggerCharacters": true,
+        "editor.suggest.showSnippets": true,
+        "editor.snippetSuggestions": "top",
+        "editor.tabCompletion": "on",
+        "php.suggest.basic": false,
+        "intelephense.completion.insertUseDeclaration": true,
+        "files.associations": { "*.php": "php" },
+        
+        "search.exclude": {
+          "**/vendor/**": true,
+          "**/node_modules/**": true,
+          "**/.git/**": true
+        },
+        "files.watcherExclude": {
+          "**/vendor/**": true,
+          "**/node_modules/**": true,
+          "**/.git/**": true
+        }
+      }
+    }
+  },
+  "remoteUser": "root",
+  "forwardPorts": [8080, 3010]
+}
