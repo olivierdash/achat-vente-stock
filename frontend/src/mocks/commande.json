@@ -1,0 +1,21 @@
+{
+  "bons_commande": [
+    {
+      "id_bc": 1,
+      "reference": "BC-2026-0001",
+      "id_demande_achat": 12,
+      "id_fournisseur": 2,
+      "delai_paiement_jours": 30,
+      "statut": "EMIS",
+      "lignes": [{
+        "id_bc_ligne": 1,
+        "id_produit": 1,
+        "quantite_commandee": "10.000",
+        "prix_unitaire": "1005000.00",
+        "quantite_acceptee_cumulee": "0.000",
+        "date_promise": "2026-12-14",
+        "statut_ligne": "OUVERTE"
+      }]
+    }
+  ]
+}
