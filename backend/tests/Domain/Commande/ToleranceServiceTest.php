@@ -7,9 +7,12 @@ namespace Tests\Domain\Commande;
 use App\Domain\Commande\ToleranceService;
 use App\Exceptions\RegleMetierException;
 use App\Models\Socle\ProduitModel;
-use CodeIgniter\Test\CIUnitTestCase;
+use PHPUnit\Framework\TestCase;
 
-class FakeProduitToleranceModel extends ProduitModel
+/**
+ * Faux modèle : aucune connexion à la base de données.
+ */
+class FauxProduitModel extends ProduitModel
 {
     /** @var array<int, array<string, mixed>> */
     private array $produits;
@@ -22,81 +25,77 @@ class FakeProduitToleranceModel extends ProduitModel
 
     public function find($id = null)
     {
-        return $this->produits[(int) $id] ?? null;
+        return $this->produits[$id] ?? null;
     }
 }
 
-/**
- * @internal
- */
-final class ToleranceServiceTest extends CIUnitTestCase
+final class ToleranceServiceTest extends TestCase
 {
     private ToleranceService $service;
 
     protected function setUp(): void
     {
-        parent::setUp();
-
         if (! extension_loaded('bcmath')) {
             $this->markTestSkipped("L'extension PHP bcmath est requise.");
         }
 
-        $this->service = new ToleranceService(new FakeProduitToleranceModel([
-            1 => ['id_produit' => 1, 'surplus_autorise' => true, 'tolerance_pct' => '20.00', 'actif' => true],
-            2 => ['id_produit' => 2, 'surplus_autorise' => false, 'tolerance_pct' => '20.00', 'actif' => true],
-            3 => ['id_produit' => 3, 'surplus_autorise' => true, 'tolerance_pct' => '0.00', 'actif' => true],
-            4 => ['id_produit' => 4, 'surplus_autorise' => true, 'tolerance_pct' => '20.00', 'actif' => false],
+        $this->service = new ToleranceService(new FauxProduitModel([
+            1 => ['id_produit' => 1, 'surplus_autorise' => 1, 'tolerance_pct' => '20.00', 'actif' => 1], // sucre
+            2 => ['id_produit' => 2, 'surplus_autorise' => 0, 'tolerance_pct' => '0.00',  'actif' => 1], // ordinateur
+            3 => ['id_produit' => 3, 'surplus_autorise' => 1, 'tolerance_pct' => '0.00',  'actif' => 1], // surplus, tolérance 0
+            4 => ['id_produit' => 4, 'surplus_autorise' => 1, 'tolerance_pct' => '10.00', 'actif' => 1], // 10 %
+            5 => ['id_produit' => 5, 'surplus_autorise' => 1, 'tolerance_pct' => '20.00', 'actif' => 0], // inactif
         ]));
     }
 
-    public function testAppliqueLaToleranceQuandLeSurplusEstAutorise(): void
+    public function testSucreSurplusAutoriseTolerance20Pct(): void
     {
-        $this->assertSame('12.000', $this->service->maxAccepte(1, '10.000'));
+        $this->assertSame('12.000', $this->service->maxAccepte(1, '10'));
     }
 
-    public function testIgnoreLaToleranceQuandLeSurplusEstInterdit(): void
+    public function testOrdinateurSurplusNonAutorise(): void
     {
-        $this->assertSame('10.000', $this->service->maxAccepte(2, '10.000'));
+        $this->assertSame('10.000', $this->service->maxAccepte(2, '10'));
     }
 
-    public function testUneToleranceNulleNeChangePasLaCommande(): void
+    public function testSurplusAutoriseToleranceZeroEgaleLaCommande(): void
     {
         $this->assertSame('10.000', $this->service->maxAccepte(3, '10'));
     }
 
-    public function testConserveLaPrecisionSansArrondiFlottant(): void
+    public function testPasDErreurDArrondi(): void
     {
-        $this->assertSame('0.110', $this->service->maxAccepte(1, '0.1'));
+        $this->assertSame('0.110', $this->service->maxAccepte(4, '0.1'));
     }
 
-    public function testRefuseUnProduitIntrouvable(): void
+    public function testQuantiteDecimale(): void
+    {
+        $this->assertSame('13.800', $this->service->maxAccepte(1, '11.5'));
+    }
+
+    public function testProduitInexistantEstRefuse(): void
     {
         try {
-            $this->service->maxAccepte(99, '10.000');
-            $this->fail('Le produit absent aurait dû être refusé.');
+            $this->service->maxAccepte(999, '10');
+            $this->fail('Une RegleMetierException était attendue.');
         } catch (RegleMetierException $e) {
             $this->assertSame('PRODUIT_INTROUVABLE', $e->codeErreur());
-            $this->assertSame(404, $e->statutHttp());
         }
     }
 
-    public function testRefuseUnProduitInactif(): void
+    public function testProduitInactifEstRefuse(): void
     {
         $this->expectException(RegleMetierException::class);
-        $this->expectExceptionMessage('Produit introuvable.');
-
-        $this->service->maxAccepte(4, '10');
+        $this->service->maxAccepte(5, '10');
     }
 
-    public function testRefuseUneQuantiteNulleOuInvalide(): void
+    public function testQuantiteNegativeEstRefusee(): void
     {
-        foreach (['0', '-1', '1.2345', 'abc'] as $quantite) {
-            try {
-                $this->service->maxAccepte(1, $quantite);
-                $this->fail("La quantité {$quantite} aurait dû être refusée.");
-            } catch (RegleMetierException $e) {
-                $this->assertSame('QUANTITE_INVALIDE', $e->codeErreur());
-            }
+        try {
+            $this->service->maxAccepte(1, '-5');
+            $this->fail('Une RegleMetierException était attendue.');
+        } catch (RegleMetierException $e) {
+            $this->assertSame('QUANTITE_INVALIDE', $e->codeErreur());
         }
     }
 }

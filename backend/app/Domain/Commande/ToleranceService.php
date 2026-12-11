@@ -7,39 +7,60 @@ namespace App\Domain\Commande;
 use App\Exceptions\RegleMetierException;
 use App\Models\Socle\ProduitModel;
 
+/**
+ * Règle UNIQUE de tolérance de surplus du projet.
+ * Utilisée par ReceptionService (Aristide) et QuarantaineService (Mino).
+ */
 class ToleranceService
 {
-    private ProduitModel $produits;
+    private ProduitModel $produitModel;
 
-    public function __construct(?ProduitModel $produits = null)
+    public function __construct(?ProduitModel $produitModel = null)
     {
-        helper('montant');
-        $this->produits = $produits ?? new ProduitModel();
+        $this->produitModel = $produitModel ?? new ProduitModel();
     }
 
     /**
-     * Retourne la quantité maximale acceptable pour une ligne de commande.
+     * Quantité maximale acceptable pour une ligne commandée.
      *
-     * Cette méthode centralise l'unique règle de tolérance de surplus.
+     * - surplus non autorisé : la quantité commandée ;
+     * - surplus autorisé     : commande x (1 + tolérance / 100).
+     *
+     * @return string quantité avec 3 décimales (ex. "12.000")
      */
     public function maxAccepte(int $idProduit, string $commande): string
     {
-        if (! preg_match('/^\d+(?:\.\d{1,3})?$/', $commande) || montant_cmp($commande, '0') <= 0) {
-            throw new RegleMetierException('QUANTITE_INVALIDE', 'La quantité commandée doit être strictement positive.');
+        if (! is_numeric($commande) || bccomp($commande, '0', 3) < 0) {
+            throw new RegleMetierException(
+                'QUANTITE_INVALIDE',
+                'La quantité commandée doit être un nombre positif ou nul.'
+            );
         }
 
-        $produit = $this->produits->find($idProduit);
-        if ($produit === null || ! (bool) ($produit['actif'] ?? false)) {
-            throw new RegleMetierException('PRODUIT_INTROUVABLE', 'Produit introuvable.', 404);
+        $produit = $this->produitModel->find($idProduit);
+
+        if ($produit === null || (array) $produit === []) {
+            throw new RegleMetierException('PRODUIT_INTROUVABLE', 'Produit introuvable.');
         }
 
-        if (! (bool) $produit['surplus_autorise']) {
-            return montant_add($commande, '0');
+        $produit = (array) $produit;
+
+        if (isset($produit['actif']) && ! (bool) (int) $produit['actif']) {
+            throw new RegleMetierException('PRODUIT_INTROUVABLE', 'Ce produit est inactif.');
+        }
+
+        $surplusAutorise = (bool) (int) ($produit['surplus_autorise'] ?? 0);
+
+        if (! $surplusAutorise) {
+            return bcadd($commande, '0', 3);
         }
 
         $tolerance = (string) ($produit['tolerance_pct'] ?? '0');
-        $facteur   = montant_add('1', montant_div($tolerance, '100'));
 
-        return montant_mul($commande, $facteur);
+        // commande x (100 + tolérance) / 100, en gardant 6 décimales avant la division finale
+        $facteur = bcadd('100', $tolerance, 4);
+        $produitBrut = bcmul($commande, $facteur, 6);
+
+        return bcdiv($produitBrut, '100', 3);
     }
 }
