@@ -1,3 +1,5 @@
+
+
 CREATE TABLE roles (
     id_role INT AUTO_INCREMENT PRIMARY KEY,
     libelle VARCHAR(50) NOT NULL UNIQUE
