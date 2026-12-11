@@ -5,128 +5,259 @@ declare(strict_types=1);
 namespace Tests\Domain\Commande;
 
 use App\Domain\Commande\BonCommandeService;
-use App\Domain\Socle\AuditService;
-use App\Domain\Socle\NumeroService;
 use App\Exceptions\RegleMetierException;
-use App\Models\Commande\BonCommandeLigneModel;
-use App\Models\Commande\BonCommandeModel;
-use CodeIgniter\Test\CIUnitTestCase;
+use CodeIgniter\Database\BaseConnection;
+use PHPUnit\Framework\TestCase;
 
-class FauxModele
+final class FauxStockBc
 {
-    protected array $lignes;
-    protected array $conditions = [];
-    protected int $prochainId;
+    public array $appels = [];
 
-    public function __construct(array $lignes = [], int $prochainId = 1) { $this->lignes = $lignes; $this->prochainId = $prochainId; }
-    public function find($id = null) { return $this->lignes[(int) $id] ?? null; }
-    public function where($champ, $valeur = null) { $this->conditions[$champ] = $valeur; return $this; }
-    public function first() { $lignes = $this->filtrer(); return $lignes === [] ? null : reset($lignes); }
-    public function findAll() { return array_values($this->filtrer()); }
-    public function insert($ligne) { $id = $this->prochainId++; $ligne[$this->cle()] = $id; $this->lignes[$id] = $ligne; return $id; }
-    public function update($id, $ligne) { $this->lignes[(int) $id] = array_merge($this->lignes[(int) $id], $ligne); return true; }
-    public function toutes(): array { return $this->lignes; }
-    protected function cle(): string { return 'id'; }
-    protected function filtrer(): array { $resultat = array_filter($this->lignes, function ($ligne) { foreach ($this->conditions as $champ => $valeur) if (($ligne[$champ] ?? null) !== $valeur) return false; return true; }); $this->conditions = []; return $resultat; }
+    public function deplacer(int $idProduit, ?string $source, ?string $cible, string $quantite, string $typeDoc, int $idDoc, int $idUtilisateur): void
+    {
+        $this->appels[] = compact('idProduit', 'source', 'cible', 'quantite', 'typeDoc', 'idDoc', 'idUtilisateur');
+    }
 }
 
-class FauxBonCommandeModel extends BonCommandeModel
+final class FauxDemandeBc
 {
-    private array $lignes = []; private array $conditions = []; private int $prochainId = 1;
-    public function __construct() {}
-    public function find($id = null) { return $this->lignes[(int) $id] ?? null; }
-    public function where($champ, $valeur = null, ?bool $escape = null) { $this->conditions[$champ] = $valeur; return $this; }
-    public function first() { $lignes = $this->filtrer(); return $lignes === [] ? null : reset($lignes); }
-    public function findAll(?int $limit = null, int $offset = 0) { return array_values($this->filtrer()); }
-    public function insert($ligne = null, bool $returnID = true) { $id = $this->prochainId++; $ligne['id_bc'] = $id; $this->lignes[$id] = $ligne; return $id; }
-    public function update($id = null, $ligne = null): bool { $this->lignes[(int) $id] = array_merge($this->lignes[(int) $id], (array) $ligne); return true; }
-    public function orderBy(string $orderBy, string $direction = '', ?bool $escape = null) { return $this; }
-    public function toutes(): array { return $this->lignes; }
-    private function filtrer(): array { $r = array_filter($this->lignes, function ($ligne) { foreach ($this->conditions as $c => $v) if (($ligne[$c] ?? null) !== $v) return false; return true; }); $this->conditions = []; return $r; }
+    public array $commandees = [];
+    public array $cloturees  = [];
+
+    public function marquerCommandee(int $id): void { $this->commandees[] = $id; }
+    public function cloturer(int $id): void { $this->cloturees[] = $id; }
 }
 
-class FauxBonCommandeLigneModel extends BonCommandeLigneModel
+final class FauxNumeroBc
 {
-    private array $lignes = []; private array $conditions = []; private int $prochainId = 1;
-    public function __construct() {}
-    public function where($champ, $valeur = null, ?bool $escape = null) { $this->conditions[$champ] = $valeur; return $this; }
-    public function first() { $lignes = $this->filtrer(); return $lignes === [] ? null : reset($lignes); }
-    public function findAll(?int $limit = null, int $offset = 0) { return array_values($this->filtrer()); }
-    public function insert($ligne = null, bool $returnID = true) { $id = $this->prochainId++; $ligne['id_bc_ligne'] = $id; $this->lignes[$id] = $ligne + ['quantite_acceptee_cumulee' => '0.000']; return $id; }
-    public function update($id = null, $ligne = null): bool { $this->lignes[(int) $id] = array_merge($this->lignes[(int) $id], (array) $ligne); return true; }
-    public function toutes(): array { return $this->lignes; }
-    private function filtrer(): array { $r = array_filter($this->lignes, function ($ligne) { foreach ($this->conditions as $c => $v) if (($ligne[$c] ?? null) !== $v) return false; return true; }); $this->conditions = []; return $r; }
+    private int $n = 0;
+
+    public function suivant(string $type): string
+    {
+        return $type . '-TEST-' . str_pad((string) ++$this->n, 4, '0', STR_PAD_LEFT);
+    }
 }
 
-class FauxNumeroService extends NumeroService { public function __construct() {} public function suivant(string $type): string { return 'BC-2026-0001'; } }
-class FauxAuditService extends AuditService { public array $logs = []; public function __construct() {} public function log(?int $idUtilisateur, string $action, string $typeCible, int $idCible, array $details = []): void { $this->logs[] = compact('idUtilisateur', 'action', 'typeCible', 'idCible', 'details'); } }
-class FauxStockService { public array $mouvements = []; public function deplacer(int $produit, ?string $source, ?string $cible, string $quantite, string $document, int $idDocument, int $utilisateur): void { $this->mouvements[] = compact('produit', 'source', 'cible', 'quantite', 'document', 'idDocument', 'utilisateur'); } }
-class FauxDemandeService { public array $commandees = []; public array $cloturees = []; public function marquerCommandee(int $id): void { $this->commandees[] = $id; } public function cloturer(int $id): void { $this->cloturees[] = $id; } }
-class FauxConnexion { public function transStart(): void {} public function transComplete(): void {} public function transRollback(): void {} public function transStatus(): bool { return true; } }
-
-/** @internal */
-final class BonCommandeServiceTest extends CIUnitTestCase
+final class FauxAuditBc
 {
-    private FauxBonCommandeModel $bons; private FauxBonCommandeLigneModel $lignes; private FauxStockService $stock; private FauxDemandeService $demandesService; private FauxModele $proformaLignes; private BonCommandeService $service;
+    public array $logs = [];
+
+    public function log(?int $idUtilisateur, string $action, string $typeCible, int $idCible, array $details = []): void
+    {
+        $this->logs[] = compact('action', 'typeCible', 'idCible');
+    }
+}
+
+final class BonCommandeServiceTest extends TestCase
+{
+    private BaseConnection $db;
+    private BonCommandeService $service;
+    private FauxStockBc $stock;
+    private FauxDemandeBc $demande;
 
     protected function setUp(): void
     {
-        parent::setUp();
-        $this->bons = new FauxBonCommandeModel(); $this->lignes = new FauxBonCommandeLigneModel(); $this->stock = new FauxStockService(); $this->demandesService = new FauxDemandeService();
-        $this->proformaLignes = new FauxModele([1 => ['id_proforma_ligne' => 1, 'id_proforma' => 7, 'id_ligne' => 4, 'prix_unitaire' => '1005000.00']]);
+        if (! extension_loaded('bcmath')) {
+            $this->markTestSkipped("L'extension PHP bcmath est requise.");
+        }
+
+        $this->db = \Config\Database::connect();
+        $this->db->transBegin(); // tout est annulé dans tearDown
+
+        $this->stock   = new FauxStockBc();
+        $this->demande = new FauxDemandeBc();
         $this->service = new BonCommandeService(
-            $this->bons, $this->lignes,
-            new FauxModele([9 => ['id_demande_achat' => 9, 'id_statut' => 1, 'id_proforma_choisi' => 7]]),
-            new FauxModele([4 => ['id_ligne' => 4, 'id_demande_achat' => 9, 'id_produit' => 1, 'quantite_a_acheter' => '10.000']]),
-            new FauxModele([7 => ['id_proforma' => 7, 'id_demande_achat' => 9, 'id_fournisseur' => 2, 'delai_livraison_jours' => 3, 'delai_paiement_jours' => 30]]),
-            $this->proformaLignes, new FauxModele([1 => ['id_statut' => 1, 'libelle' => 'VALIDEE']]), new FauxModele(),
-            new FauxNumeroService(), $this->stock, $this->demandesService, new FauxAuditService(), new FauxConnexion(), static fn (): string => '2026-01-10'
+            $this->stock,
+            $this->demande,
+            new FauxNumeroBc(),
+            new FauxAuditBc(),
+            $this->db
         );
     }
 
-    public function testCreeLeBonDuSucreEtDeplaceDixEnRoute(): void
+    protected function tearDown(): void
     {
-        $this->assertSame(1, $this->service->creerDepuisDemande(9, 3));
-        $this->assertSame('EN_ROUTE', $this->stock->mouvements[0]['cible']);
-        $this->assertSame('10.000', $this->stock->mouvements[0]['quantite']);
-        $this->assertSame([9], $this->demandesService->commandees);
+        $this->db->transRollback();
     }
 
-    public function testLePrixDuBonEstUneCopieDuProforma(): void
+    // ----- Jeu de données : demande du sucre (10 t à 1 005 000 Ar) -----
+
+    private function idStatut(string $libelle): int
     {
-        $this->service->creerDepuisDemande(9, 3);
-        $this->proformaLignes->update(1, ['prix_unitaire' => '1.00']);
-        $lignes = $this->lignes->toutes();
-        $this->assertSame('1005000.00', reset($lignes)['prix_unitaire']);
+        return (int) $this->db->table('statut_demande_achat')->where('libelle', $libelle)->get()->getRow('id_statut');
     }
 
-    public function testRefuseUneDemandeNonValidee(): void
+    /** @return array{demande:int, proforma:int, ligne:int} */
+    private function creerDemandeSucre(string $statut = 'VALIDEE'): array
     {
-        $service = new BonCommandeService($this->bons, $this->lignes, new FauxModele([9 => ['id_demande_achat' => 9, 'id_statut' => 2, 'id_proforma_choisi' => 7]]), new FauxModele(), new FauxModele(), new FauxModele(), new FauxModele([2 => ['libelle' => 'BROUILLON']]), new FauxModele(), new FauxNumeroService(), $this->stock, $this->demandesService, new FauxAuditService(), new FauxConnexion());
-        $this->expectException(RegleMetierException::class); $this->expectExceptionMessage('La demande doit être validée'); $service->creerDepuisDemande(9, 3);
+        $this->db->table('fournisseur')->insert(['nom' => 'Fournisseur test BC']);
+        $idFournisseur = (int) $this->db->insertID();
+
+        $this->db->table('demande_achat')->insert([
+            'reference'      => 'DA-TEST-' . uniqid(),
+            'id_demandeur'   => 4,
+            'id_departement' => 3,
+            'id_statut'      => $this->idStatut($statut),
+        ]);
+        $idDemande = (int) $this->db->insertID();
+
+        $this->db->table('demande_achat_ligne')->insert([
+            'id_demande_achat'   => $idDemande,
+            'id_produit'         => 1, // sucre (seed)
+            'quantite_besoin'    => '10.000',
+            'quantite_a_acheter' => '10.000',
+        ]);
+        $idLigne = (int) $this->db->insertID();
+
+        $this->db->table('proforma')->insert([
+            'id_demande_achat'      => $idDemande,
+            'id_fournisseur'        => $idFournisseur,
+            'delai_livraison_jours' => 3,
+            'delai_paiement_jours'  => 30,
+        ]);
+        $idProforma = (int) $this->db->insertID();
+
+        $this->db->table('proforma_ligne')->insert([
+            'id_proforma'   => $idProforma,
+            'id_ligne'      => $idLigne,
+            'prix_unitaire' => '1005000.00',
+        ]);
+
+        $this->db->table('demande_achat')
+            ->where('id_demande_achat', $idDemande)
+            ->update(['id_proforma_choisi' => $idProforma]);
+
+        return ['demande' => $idDemande, 'proforma' => $idProforma, 'ligne' => $idLigne];
     }
 
-    public function testRefuseUnDeuxiemeBonPourLaMemeDemande(): void
+    // ----- Tests -----
+
+    public function testSucreCreeLeBcEtMetLaQuantiteEnRoute(): void
     {
-        $this->service->creerDepuisDemande(9, 3);
-        $this->expectException(RegleMetierException::class); $this->service->creerDepuisDemande(9, 3);
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+
+        $this->assertGreaterThan(0, $idBc);
+        $this->assertCount(1, $this->stock->appels);
+
+        $appel = $this->stock->appels[0];
+        $this->assertSame(1, $appel['idProduit']);
+        $this->assertNull($appel['source']);
+        $this->assertSame('EN_ROUTE', $appel['cible']);
+        $this->assertSame(0, bccomp($appel['quantite'], '10', 3));
+        $this->assertSame('BC', $appel['typeDoc']);
+        $this->assertSame($idBc, $appel['idDoc']);
+        $this->assertSame([$d['demande']], $this->demande->commandees);
+
+        $bc = $this->service->obtenir($idBc);
+        $this->assertSame('EMIS', $bc['statut']);
+        $this->assertSame(30, (int) $bc['delai_paiement_jours']);
     }
 
-    public function testALigneOuverteEstVraiPuisFaux(): void
+    public function testLePrixDuBcResteCeluiDuProformaMemeSiLeProformaChange(): void
     {
-        $id = $this->service->creerDepuisDemande(9, 3);
-        $this->assertTrue($this->service->aLigneOuverte($id));
-        $this->lignes->update(1, ['statut_ligne' => 'CLOTUREE']);
-        $this->assertFalse($this->service->aLigneOuverte($id));
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+
+        $this->db->table('proforma_ligne')
+            ->where('id_proforma', $d['proforma'])
+            ->update(['prix_unitaire' => '9999999.00']);
+
+        $bc = $this->service->obtenir($idBc);
+        $this->assertSame(0, bccomp((string) $bc['lignes'][0]['prix_unitaire'], '1005000.00', 2));
     }
 
-    public function testCloturerSiTermineNeCloturePasAvecUneFactureNonPayee(): void
+    public function testDemandeNonValideeEstRefusee(): void
     {
-        $id = $this->service->creerDepuisDemande(9, 3);
-        $this->lignes->update(1, ['statut_ligne' => 'CLOTUREE']);
-        $factures = new FauxModele([1 => ['id_facture' => 1, 'id_bc' => $id, 'statut' => 'VALIDEE']]);
-        $service = new BonCommandeService($this->bons, $this->lignes, new FauxModele(), new FauxModele(), new FauxModele(), new FauxModele(), new FauxModele(), $factures, new FauxNumeroService(), $this->stock, $this->demandesService, new FauxAuditService(), new FauxConnexion());
-        $service->cloturerSiTermine($id);
-        $this->assertSame('EMIS', $this->bons->find($id)['statut']);
+        $d = $this->creerDemandeSucre('EN_VALIDATION');
+
+        try {
+            $this->service->creerDepuisDemande($d['demande'], 5);
+            $this->fail('Une RegleMetierException était attendue.');
+        } catch (RegleMetierException $e) {
+            $this->assertSame('DEMANDE_NON_VALIDEE', $e->codeErreur());
+        }
+        $this->assertCount(0, $this->stock->appels);
+    }
+
+    public function testDeuxiemeBcPourLaMemeDemandeEstRefuse(): void
+    {
+        $d = $this->creerDemandeSucre();
+        $this->service->creerDepuisDemande($d['demande'], 5);
+
+        try {
+            $this->service->creerDepuisDemande($d['demande'], 5);
+            $this->fail('Une RegleMetierException était attendue.');
+        } catch (RegleMetierException $e) {
+            $this->assertSame('BC_DEJA_CREE', $e->codeErreur());
+        }
+    }
+
+    public function testDemandeInexistanteEstRefusee(): void
+    {
+        $this->expectException(RegleMetierException::class);
+        $this->service->creerDepuisDemande(99999999, 5);
+    }
+
+    public function testALigneOuverte(): void
+    {
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+
+        $this->assertTrue($this->service->aLigneOuverte($idBc));
+
+        $this->db->table('bon_commande_ligne')->where('id_bc', $idBc)->update(['statut_ligne' => 'CLOTUREE']);
+        $this->assertFalse($this->service->aLigneOuverte($idBc));
+    }
+
+    public function testMajStatutBc(): void
+    {
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+
+        $this->db->table('bon_commande_ligne')->where('id_bc', $idBc)->update(['quantite_acceptee_cumulee' => '4.000']);
+        $this->service->majStatutBc($idBc);
+        $this->assertSame('PARTIELLEMENT_RECU', $this->service->obtenir($idBc)['statut']);
+
+        $this->db->table('bon_commande_ligne')->where('id_bc', $idBc)->update(['quantite_acceptee_cumulee' => '10.000', 'statut_ligne' => 'CLOTUREE']);
+        $this->service->majStatutBc($idBc);
+        $this->assertSame('RECU', $this->service->obtenir($idBc)['statut']);
+    }
+
+    public function testCloturerSiTermineNeCloturePasSiUneFactureNEstPasPayee(): void
+    {
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+        $bc   = $this->service->obtenir($idBc);
+
+        $this->db->table('bon_commande_ligne')->where('id_bc', $idBc)->update(['statut_ligne' => 'CLOTUREE']);
+        $this->db->table('facture')->insert([
+            'reference_fournisseur' => 'F-TEST-' . uniqid(),
+            'id_bc'                 => $idBc,
+            'id_fournisseur'        => $bc['id_fournisseur'],
+            'date_facture'          => date('Y-m-d'),
+            'date_echeance'         => date('Y-m-d'),
+            'statut'                => 'VALIDEE',
+            'id_saisi_par'          => 5,
+        ]);
+        $idFacture = (int) $this->db->insertID();
+
+        $this->service->cloturerSiTermine($idBc);
+        $this->assertSame('EMIS', $this->service->obtenir($idBc)['statut']);
+        $this->assertSame([], $this->demande->cloturees);
+
+        $this->db->table('facture')->where('id_facture', $idFacture)->update(['statut' => 'PAYEE']);
+        $this->service->cloturerSiTermine($idBc);
+        $this->assertSame('CLOTURE', $this->service->obtenir($idBc)['statut']);
+        $this->assertSame([$d['demande']], $this->demande->cloturees);
+    }
+
+    public function testCloturerSiTermineNeCloturePasSiUneLigneEstOuverte(): void
+    {
+        $d    = $this->creerDemandeSucre();
+        $idBc = $this->service->creerDepuisDemande($d['demande'], 5);
+
+        $this->service->cloturerSiTermine($idBc);
+        $this->assertSame('EMIS', $this->service->obtenir($idBc)['statut']);
     }
 }

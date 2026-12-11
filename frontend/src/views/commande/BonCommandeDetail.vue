@@ -1,33 +1,52 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-import MontantAr from '@/components/common/MontantAr.vue'
+import { onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useCommandeStore } from '@/stores/commande'
-import { STATUTS_BC, STATUTS_BC_LIGNE } from '@/utils/constants'
+import { formatMontant, formatDate } from '@/utils/format'
 
-const props = defineProps<{ id: string | number }>()
+const route = useRoute()
 const store = useCommandeStore()
-const statutsBc = STATUTS_BC
-const statutsLigne = STATUTS_BC_LIGNE
-
-watch(() => props.id, (id) => store.chargerBon(Number(id)), { immediate: true })
+onMounted(() => store.chargerDetail(Number(route.params.id)))
 </script>
 
 <template>
-  <section>
-    <RouterLink :to="{ name: 'bons-commande' }">← Bons de commande</RouterLink>
+  <div class="p-4">
+    <router-link :to="{ name: 'bons-commande' }" class="text-blue-600">← Retour</router-link>
+
     <p v-if="store.chargement">Chargement…</p>
-    <p v-else-if="store.erreur" class="erreur">{{ store.erreur }}</p>
+    <p v-else-if="store.erreur" class="text-red-600">{{ store.erreur }}</p>
+
     <template v-else-if="store.bonCourant">
-      <h1>{{ store.bonCourant.reference }}</h1>
-      <dl><dt>Demande</dt><dd>#{{ store.bonCourant.id_demande_achat }}</dd><dt>Statut</dt><dd>{{ Object.values(statutsBc).includes(store.bonCourant.statut) ? store.bonCourant.statut : '' }}</dd><dt>Délai de paiement</dt><dd>{{ store.bonCourant.delai_paiement_jours }} jours</dd></dl>
-      <h2>Lignes commandées</h2>
-      <table><thead><tr><th>Produit</th><th>Quantité commandée</th><th>Prix unitaire</th><th>Livraison promise</th><th>Statut</th></tr></thead>
-        <tbody><tr v-for="ligne in store.bonCourant.lignes || []" :key="ligne.id_bc_ligne"><td>#{{ ligne.id_produit }}</td><td>{{ ligne.quantite_commandee }}</td><td><MontantAr :valeur="ligne.prix_unitaire" /></td><td>{{ ligne.date_promise }}</td><td>{{ Object.values(statutsLigne).includes(ligne.statut_ligne) ? ligne.statut_ligne : '' }}</td></tr></tbody>
+      <h1 class="text-xl font-semibold my-3">{{ store.bonCourant.reference }}</h1>
+      <p>Fournisseur : {{ store.bonCourant.fournisseur_nom }}</p>
+      <p>Émis le : {{ formatDate(store.bonCourant.date_emission) }}</p>
+      <p>Délai de paiement : {{ store.bonCourant.delai_paiement_jours }} jours</p>
+      <p class="mb-4">Statut : {{ store.bonCourant.statut }}</p>
+
+      <table class="w-full text-sm border">
+        <thead class="bg-gray-100 text-left">
+          <tr>
+            <th class="p-2">Produit</th>
+            <th class="p-2 text-right">Commandé</th>
+            <th class="p-2 text-right">Accepté</th>
+            <th class="p-2 text-right">Reliquat</th>
+            <th class="p-2 text-right">Prix unitaire</th>
+            <th class="p-2">Date promise</th>
+            <th class="p-2">Ligne</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="l in store.bonCourant.lignes" :key="l.id_bc_ligne" class="border-t">
+            <td class="p-2">{{ l.produit_nom }}</td>
+            <td class="p-2 text-right">{{ l.quantite_commandee }} {{ l.unite }}</td>
+            <td class="p-2 text-right">{{ l.quantite_acceptee_cumulee }} {{ l.unite }}</td>
+            <td class="p-2 text-right">{{ l.reliquat }} {{ l.unite }}</td>
+            <td class="p-2 text-right">{{ formatMontant(l.prix_unitaire) }}</td>
+            <td class="p-2">{{ formatDate(l.date_promise) }}</td>
+            <td class="p-2">{{ l.statut_ligne }}</td>
+          </tr>
+        </tbody>
       </table>
     </template>
-  </section>
+  </div>
 </template>
-
-<style scoped>
-section { padding: 1.5rem; } dl { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; } dt { font-weight: bold; } dd { margin: 0; } table { width: 100%; border-collapse: collapse; background: white; } th, td { padding: .75rem; border-bottom: 1px solid #ddd; text-align: left; } .erreur { color: #a11; }
-</style>

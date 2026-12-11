@@ -7,39 +7,46 @@ namespace App\Controllers\Api\V1\Commande;
 use App\Controllers\Api\V1\BaseApiController;
 use App\Domain\Commande\BonCommandeService;
 use App\Domain\Socle\AuthService;
+use App\Exceptions\RegleMetierException;
 
 class BonCommandeController extends BaseApiController
 {
-    private BonCommandeService $service;
-
-    public function __construct()
-    {
-        $this->service = new BonCommandeService();
-    }
-
     public function index()
     {
-        return $this->executer(fn (): array => $this->service->lister());
+        return $this->executer(function () {
+            $statut = $this->request->getGet('statut');
+
+            return (new BonCommandeService())->lister($statut ?: null);
+        });
+    }
+
+    public function voir($id = null)
+    {
+        return $this->executer(function () use ($id) {
+            return (new BonCommandeService())->obtenir((int) $id);
+        });
     }
 
     public function creer()
     {
-        $donnees = $this->request->getJSON(true);
-        if (! is_array($donnees) || (int) ($donnees['id_demande_achat'] ?? 0) <= 0) {
-            return $this->erreur('DONNEES_INVALIDES', 'L’identifiant de la demande est obligatoire.');
-        }
-        $utilisateur = (new AuthService())->utilisateurCourant();
-        if ($utilisateur === null) {
-            return $this->erreur('JETON_ABSENT', 'Connexion requise.', 401);
-        }
+        return $this->executer(function () {
+            $json      = $this->request->getJSON(true) ?? [];
+            $idDemande = (int) ($json['id_demande_achat'] ?? 0);
 
-        return $this->executer(fn (): array => [
-            'id_bc' => $this->service->creerDepuisDemande((int) $donnees['id_demande_achat'], (int) $utilisateur['id_utilisateur']),
-        ], 201);
-    }
+            if ($idDemande <= 0) {
+                throw new RegleMetierException(
+                    'DEMANDE_REQUISE',
+                    'L\'identifiant de la demande d\'achat est obligatoire.'
+                );
+            }
 
-    public function voir(int $id)
-    {
-        return $this->executer(fn (): array => $this->service->detail($id));
+            $utilisateur = (new AuthService())->utilisateurCourant();
+            $idBc = (new BonCommandeService())->creerDepuisDemande(
+                $idDemande,
+                (int) $utilisateur['id_utilisateur']
+            );
+
+            return ['id_bc' => $idBc];
+        }, 201);
     }
 }

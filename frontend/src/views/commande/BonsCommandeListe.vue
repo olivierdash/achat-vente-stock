@@ -1,37 +1,43 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useCommandeStore } from '@/stores/commande'
-import { STATUTS_BC } from '@/utils/constants'
+import { formatMontant, formatDate } from '@/utils/format'
 
 const store = useCommandeStore()
-const statuts = STATUTS_BC
-
-onMounted(() => store.chargerBonsCommande())
+onMounted(() => store.charger())
 </script>
 
 <template>
-  <section>
-    <header class="entete">
-      <div><h1>Bons de commande</h1><p>Commandes émises à partir de demandes validées.</p></div>
-      <span v-if="store.modeDemo" class="info">Mode démo</span>
-    </header>
-    <p v-if="store.chargement">Chargement des bons de commande…</p>
-    <p v-else-if="store.erreur" class="erreur">{{ store.erreur }}</p>
-    <table v-else>
-      <thead><tr><th>Référence</th><th>Demande</th><th>Fournisseur</th><th>Délai paiement</th><th>Statut</th><th></th></tr></thead>
-      <tbody>
-        <tr v-for="bon in store.bonsCommande" :key="bon.id_bc">
-          <td>{{ bon.reference }}</td><td>#{{ bon.id_demande_achat }}</td><td>#{{ bon.id_fournisseur }}</td>
-          <td>{{ bon.delai_paiement_jours }} jours</td>
-          <td><span class="statut">{{ Object.values(statuts).includes(bon.statut) ? bon.statut : '' }}</span></td>
-          <td><RouterLink :to="{ name: 'bon-commande-detail', params: { id: bon.id_bc } }">Détail</RouterLink></td>
+  <div class="p-4">
+    <h1 class="text-xl font-semibold mb-4">Bons de commande</h1>
+
+    <p v-if="store.chargement">Chargement…</p>
+    <p v-else-if="store.erreur" class="text-red-600">{{ store.erreur }}</p>
+    <p v-else-if="store.bonsCommande.length === 0">Aucun bon de commande.</p>
+
+    <table v-else class="w-full text-sm border">
+      <thead class="bg-gray-100 text-left">
+        <tr>
+          <th class="p-2">Référence</th>
+          <th class="p-2">Fournisseur</th>
+          <th class="p-2">Émis le</th>
+          <th class="p-2">Statut</th>
+          <th class="p-2 text-right">Montant</th>
         </tr>
-        <tr v-if="store.bonsCommande.length === 0"><td colspan="6">Aucun bon de commande.</td></tr>
+      </thead>
+      <tbody>
+        <tr v-for="bc in store.bonsCommande" :key="bc.id_bc" class="border-t">
+          <td class="p-2">
+            <router-link :to="{ name: 'bon-commande-detail', params: { id: bc.id_bc } }" class="text-blue-600">
+              {{ bc.reference }}
+            </router-link>
+          </td>
+          <td class="p-2">{{ bc.fournisseur_nom }}</td>
+          <td class="p-2">{{ formatDate(bc.date_emission) }}</td>
+          <td class="p-2">{{ bc.statut }}</td>
+          <td class="p-2 text-right">{{ bc.montant_total ? formatMontant(bc.montant_total) : '' }}</td>
+        </tr>
       </tbody>
     </table>
-  </section>
+  </div>
 </template>
-
-<style scoped>
-section { padding: 1.5rem; } .entete { display: flex; justify-content: space-between; align-items: start; } h1 { margin-bottom: .2rem; } table { width: 100%; border-collapse: collapse; background: white; } th, td { padding: .75rem; border-bottom: 1px solid #ddd; text-align: left; } .statut, .info { padding: .2rem .5rem; background: #e8f0fe; border-radius: .3rem; } .erreur { color: #a11; }
-</style>

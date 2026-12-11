@@ -4,218 +4,342 @@ declare(strict_types=1);
 
 namespace App\Domain\Commande;
 
-use App\Domain\Socle\AuditService;
-use App\Domain\Socle\NumeroService;
 use App\Exceptions\RegleMetierException;
 use App\Models\Commande\BonCommandeLigneModel;
 use App\Models\Commande\BonCommandeModel;
-use Closure;
+use CodeIgniter\Database\BaseConnection;
+use DateTimeImmutable;
+use RuntimeException;
 use Throwable;
 
+/**
+ * Bon de commande : création depuis une demande validée, statut, clôture.
+ *
+ * Dépendances d'autres modules (injectables pour les tests) :
+ *  - StockService::deplacer(...)                       [Mino]
+ *  - DemandeAchatService::marquerCommandee/cloturer()  [Fana]
+ *  - NumeroService::suivant('BC')                      [Olivier]
+ *  - AuditService::log(...)                            [Olivier]
+ */
 class BonCommandeService
 {
-    private BonCommandeModel $bonsCommande;
-    private BonCommandeLigneModel $lignes;
+    private BaseConnection $db;
+    private BonCommandeModel $bcModel;
+    private BonCommandeLigneModel $ligneModel;
 
-    /** Les dépendances des modules Demande et Stock sont volontairement injectées. */
+    private ?object $stock;
+    private ?object $demandeAchat;
+    private ?object $numero;
+    private ?object $audit;
+
     public function __construct(
-        ?BonCommandeModel $bonsCommande = null,
-        ?BonCommandeLigneModel $lignes = null,
-        ?object $demandes = null,
-        ?object $demandeLignes = null,
-        ?object $proformas = null,
-        ?object $proformaLignes = null,
-        ?object $statutsDemande = null,
-        ?object $factures = null,
-        ?NumeroService $numeros = null,
-        ?object $stockService = null,
-        ?object $demandeService = null,
-        ?AuditService $audit = null,
-        ?object $db = null,
-        ?Closure $aujourdhui = null,
+        ?object $stock = null,
+        ?object $demandeAchat = null,
+        ?object $numero = null,
+        ?object $audit = null,
+        ?BaseConnection $db = null,
+        ?BonCommandeModel $bcModel = null,
+        ?BonCommandeLigneModel $ligneModel = null
     ) {
-        helper('montant');
-        $this->bonsCommande = $bonsCommande ?? new BonCommandeModel();
-        $this->lignes = $lignes ?? new BonCommandeLigneModel();
-        $this->demandes = $demandes ?? new \App\Models\Demande\DemandeAchatModel();
-        $this->demandeLignes = $demandeLignes ?? new \App\Models\Demande\DemandeAchatLigneModel();
-        $this->proformas = $proformas ?? new \App\Models\Demande\ProformaModel();
-        $this->proformaLignes = $proformaLignes ?? new \App\Models\Demande\ProformaLigneModel();
-        $this->statutsDemande = $statutsDemande ?? new \App\Models\Demande\StatutDemandeAchatModel();
-        $this->factures = $factures ?? new \App\Models\Facturation\FactureModel();
-        $this->numeros = $numeros ?? new NumeroService();
-        $this->stockService = $stockService ?? new \App\Domain\Stock\StockService();
-        $this->demandeService = $demandeService ?? new \App\Domain\Demande\DemandeAchatService();
-        $this->audit = $audit ?? new AuditService();
-        $this->db = $db ?? \Config\Database::connect();
-        $this->aujourdhui = $aujourdhui ?? static fn (): string => date('Y-m-d');
+        $this->stock        = $stock;
+        $this->demandeAchat = $demandeAchat;
+        $this->numero       = $numero;
+        $this->audit        = $audit;
+        $this->db           = $db ?? \Config\Database::connect();
+        $this->bcModel      = $bcModel ?? new BonCommandeModel();
+        $this->ligneModel   = $ligneModel ?? new BonCommandeLigneModel();
     }
 
-    private object $demandes;
-    private object $demandeLignes;
-    private object $proformas;
-    private object $proformaLignes;
-    private object $statutsDemande;
-    private object $factures;
-    private NumeroService $numeros;
-    private object $stockService;
-    private object $demandeService;
-    private AuditService $audit;
-    private object $db;
-    private Closure $aujourdhui;
+    // ------------------------------------------------------------------
+    // Création
+    // ------------------------------------------------------------------
 
+    /**
+     * Crée le BC d'une demande VALIDEE. Prix, fournisseur et délai de
+     * paiement sont COPIÉS du proforma choisi.
+     */
     public function creerDepuisDemande(int $idDemande, int $idUtilisateur): int
     {
-        $demande = $this->demandes->find($idDemande);
-        if ($demande === null) {
-            throw new RegleMetierException('DEMANDE_INTROUVABLE', 'Demande d’achat introuvable.', 404);
-        }
+        $this->db->transBegin();
 
-        $statut = $this->statutsDemande->find((int) $demande['id_statut']);
-        if (($statut['libelle'] ?? null) !== 'VALIDEE') {
-            throw new RegleMetierException('DEMANDE_NON_VALIDEE', 'La demande doit être validée avant de créer un bon de commande.');
-        }
-        if ($this->bonsCommande->where('id_demande_achat', $idDemande)->first() !== null) {
-            throw new RegleMetierException('BON_COMMANDE_EXISTANT', 'Un bon de commande existe déjà pour cette demande.', 409);
-        }
-
-        $proforma = $this->proformas->find((int) ($demande['id_proforma_choisi'] ?? 0));
-        if ($proforma === null || (int) $proforma['id_demande_achat'] !== $idDemande) {
-            throw new RegleMetierException('PROFORMA_CHOISI_INVALIDE', 'Le proforma choisi est introuvable ou ne correspond pas à la demande.');
-        }
-
-        $lignesDemande = $this->demandeLignes->where('id_demande_achat', $idDemande)->findAll();
-        $prixParLigne = [];
-        foreach ($this->proformaLignes->where('id_proforma', (int) $proforma['id_proforma'])->findAll() as $ligne) {
-            $prixParLigne[(int) $ligne['id_ligne']] = (string) $ligne['prix_unitaire'];
-        }
-        if ($lignesDemande === [] || count($prixParLigne) !== count($lignesDemande)) {
-            throw new RegleMetierException('PROFORMA_INCOMPLET', 'Le proforma choisi doit contenir un prix pour chaque ligne de la demande.');
-        }
-
-        $datePromise = (new \DateTimeImmutable(($this->aujourdhui)()))
-            ->modify('+' . (int) $proforma['delai_livraison_jours'] . ' days')
-            ->format('Y-m-d');
-
-        $this->db->transStart();
         try {
-            $idBc = (int) $this->bonsCommande->insert([
-                'reference' => $this->numeros->suivant('BC'),
-                'id_demande_achat' => $idDemande,
-                'id_fournisseur' => (int) $proforma['id_fournisseur'],
-                'id_emetteur' => $idUtilisateur,
-                'delai_paiement_jours' => (int) $proforma['delai_paiement_jours'],
-                'statut' => 'EMIS',
-            ]);
+            $demande = $this->db->table('demande_achat da')
+                ->select('da.id_demande_achat, da.id_proforma_choisi, s.libelle AS statut')
+                ->join('statut_demande_achat s', 's.id_statut = da.id_statut')
+                ->where('da.id_demande_achat', $idDemande)
+                ->get()->getRowArray();
 
-            foreach ($lignesDemande as $ligneDemande) {
-                $idLigneDemande = (int) $ligneDemande['id_ligne'];
-                if (! array_key_exists($idLigneDemande, $prixParLigne)) {
-                    throw new RegleMetierException('PROFORMA_INCOMPLET', 'Le proforma choisi est incomplet.');
-                }
-                $this->lignes->insert([
-                    'id_bc' => $idBc,
-                    'id_produit' => (int) $ligneDemande['id_produit'],
-                    'quantite_commandee' => (string) $ligneDemande['quantite_a_acheter'],
-                    'prix_unitaire' => $prixParLigne[$idLigneDemande],
-                    'date_promise' => $datePromise,
-                    'statut_ligne' => 'OUVERTE',
-                ]);
-                $this->stockService->deplacer(
-                    (int) $ligneDemande['id_produit'],
-                    null,
-                    'EN_ROUTE',
-                    (string) $ligneDemande['quantite_a_acheter'],
-                    'BC',
-                    $idBc,
-                    $idUtilisateur,
+            if ($demande === null) {
+                throw new RegleMetierException('DEMANDE_INTROUVABLE', 'Demande d\'achat introuvable.', 404);
+            }
+            if ($demande['statut'] !== 'VALIDEE') {
+                throw new RegleMetierException(
+                    'DEMANDE_NON_VALIDEE',
+                    'Le bon de commande ne peut être créé que pour une demande validée.'
                 );
             }
-            $this->demandeService->marquerCommandee($idDemande);
-            $this->audit->log($idUtilisateur, 'BON_COMMANDE_CREE', 'BON_COMMANDE', $idBc, ['id_demande_achat' => $idDemande]);
+            if ($demande['id_proforma_choisi'] === null) {
+                throw new RegleMetierException('PROFORMA_NON_CHOISI', 'Aucun proforma n\'a été choisi pour cette demande.');
+            }
+
+            $existe = $this->bcModel->where('id_demande_achat', $idDemande)->first();
+            if ($existe !== null) {
+                throw new RegleMetierException('BC_DEJA_CREE', 'Un bon de commande existe déjà pour cette demande.');
+            }
+
+            $proforma = $this->db->table('proforma')
+                ->where('id_proforma', (int) $demande['id_proforma_choisi'])
+                ->get()->getRowArray();
+
+            if ($proforma === null) {
+                throw new RegleMetierException('PROFORMA_INTROUVABLE', 'Proforma choisi introuvable.');
+            }
+
+            $lignes = $this->db->table('demande_achat_ligne l')
+                ->select('l.id_produit, l.quantite_a_acheter, pl.prix_unitaire')
+                ->join('proforma_ligne pl', 'pl.id_ligne = l.id_ligne AND pl.id_proforma = ' . (int) $proforma['id_proforma'])
+                ->where('l.id_demande_achat', $idDemande)
+                ->where('l.quantite_a_acheter >', 0)
+                ->get()->getResultArray();
+
+            if ($lignes === []) {
+                throw new RegleMetierException('AUCUNE_LIGNE', 'Aucune ligne à commander pour cette demande.');
+            }
+
+            $datePromise = (new DateTimeImmutable('today'))
+                ->modify('+' . (int) $proforma['delai_livraison_jours'] . ' days')
+                ->format('Y-m-d');
+
+            $reference = (string) $this->numero()->suivant('BC');
+
+            $idBc = (int) $this->bcModel->insert([
+                'reference'            => $reference,
+                'id_demande_achat'     => $idDemande,
+                'id_fournisseur'       => (int) $proforma['id_fournisseur'],
+                'id_emetteur'          => $idUtilisateur,
+                'delai_paiement_jours' => (int) $proforma['delai_paiement_jours'],
+                'statut'               => 'EMIS',
+            ], true);
+
+            foreach ($lignes as $l) {
+                $this->ligneModel->insert([
+                    'id_bc'              => $idBc,
+                    'id_produit'         => (int) $l['id_produit'],
+                    'quantite_commandee' => $l['quantite_a_acheter'],
+                    'prix_unitaire'      => $l['prix_unitaire'],
+                    'date_promise'       => $datePromise,
+                    'statut_ligne'       => 'OUVERTE',
+                ]);
+
+                $this->stock()->deplacer(
+                    (int) $l['id_produit'],
+                    null,
+                    'EN_ROUTE',
+                    (string) $l['quantite_a_acheter'],
+                    'BC',
+                    $idBc,
+                    $idUtilisateur
+                );
+            }
+
+            $this->demandeAchat()->marquerCommandee($idDemande);
+
+            $this->audit()->log($idUtilisateur, 'BC_CREE', 'BON_COMMANDE', $idBc, [
+                'reference'        => $reference,
+                'id_demande_achat' => $idDemande,
+                'nb_lignes'        => count($lignes),
+            ]);
+
+            $this->db->transCommit();
+
+            return $idBc;
         } catch (Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
-        $this->db->transComplete();
-        if ($this->db->transStatus() === false) {
-            throw new RegleMetierException('CREATION_BON_COMMANDE_IMPOSSIBLE', 'Impossible de créer le bon de commande.', 500);
+    }
+
+    // ------------------------------------------------------------------
+    // Lecture
+    // ------------------------------------------------------------------
+
+    /** @return array<int, array<string, mixed>> */
+    public function lister(?string $statut = null): array
+    {
+        $b = $this->db->table('bon_commande bc')
+            ->select('bc.*, f.nom AS fournisseur_nom, da.reference AS reference_demande')
+            ->select('(SELECT SUM(l.quantite_commandee * l.prix_unitaire) FROM bon_commande_ligne l WHERE l.id_bc = bc.id_bc) AS montant_total', false)
+            ->join('fournisseur f', 'f.id_fournisseur = bc.id_fournisseur')
+            ->join('demande_achat da', 'da.id_demande_achat = bc.id_demande_achat')
+            ->orderBy('bc.id_bc', 'DESC');
+
+        if ($statut !== null && $statut !== '') {
+            $b->where('bc.statut', $statut);
         }
 
-        return $idBc;
+        return $b->get()->getResultArray();
     }
 
+    /** @return array<string, mixed> le BC avec ses lignes */
+    public function obtenir(int $idBc): array
+    {
+        $bc = $this->db->table('bon_commande bc')
+            ->select('bc.*, f.nom AS fournisseur_nom')
+            ->join('fournisseur f', 'f.id_fournisseur = bc.id_fournisseur')
+            ->where('bc.id_bc', $idBc)
+            ->get()->getRowArray();
+
+        if ($bc === null) {
+            throw new RegleMetierException('BC_INTROUVABLE', 'Bon de commande introuvable.', 404);
+        }
+
+        $bc['lignes'] = $this->db->table('bon_commande_ligne l')
+            ->select('l.*, p.code AS produit_code, p.nom AS produit_nom, p.unite')
+            ->select('GREATEST(l.quantite_commandee - l.quantite_acceptee_cumulee, 0) AS reliquat', false)
+            ->join('produit p', 'p.id_produit = l.id_produit')
+            ->where('l.id_bc', $idBc)
+            ->orderBy('l.id_bc_ligne')
+            ->get()->getResultArray();
+
+        return $bc;
+    }
+
+    // ------------------------------------------------------------------
+    // Suivi du statut et clôture
+    // ------------------------------------------------------------------
+
+    /** Vrai s'il reste au moins une ligne OUVERTE (réceptions à venir). */
     public function aLigneOuverte(int $idBc): bool
     {
-        return $this->lignes->where('id_bc', $idBc)->where('statut_ligne', 'OUVERTE')->first() !== null;
+        return $this->ligneModel
+            ->where('id_bc', $idBc)
+            ->where('statut_ligne', 'OUVERTE')
+            ->countAllResults() > 0;
     }
 
+    /** Recalcule EMIS / PARTIELLEMENT_RECU / RECU / ANNULE. Ne touche pas un BC CLOTURE. */
     public function majStatutBc(int $idBc): void
     {
-        $bc = $this->bonsCommande->find($idBc);
+        $bc = $this->bcModel->find($idBc);
         if ($bc === null) {
-            throw new RegleMetierException('BON_COMMANDE_INTROUVABLE', 'Bon de commande introuvable.', 404);
+            throw new RegleMetierException('BC_INTROUVABLE', 'Bon de commande introuvable.', 404);
+        }
+        if (in_array($bc['statut'], ['CLOTURE', 'ANNULE'], true)) {
+            return;
+        }
+
+        $lignes = $this->ligneModel->where('id_bc', $idBc)->findAll();
+        if ($lignes === []) {
+            return;
+        }
+
+        $toutesAnnulees = true;
+        $aucuneOuverte  = true;
+        $aReception     = false;
+
+        foreach ($lignes as $l) {
+            if ($l['statut_ligne'] !== 'ANNULEE') {
+                $toutesAnnulees = false;
+            }
+            if ($l['statut_ligne'] === 'OUVERTE') {
+                $aucuneOuverte = false;
+            }
+            if (bccomp((string) $l['quantite_acceptee_cumulee'], '0', 3) > 0) {
+                $aReception = true;
+            }
+        }
+
+        if ($toutesAnnulees) {
+            $nouveau = 'ANNULE';
+        } elseif ($aucuneOuverte) {
+            $nouveau = 'RECU';
+        } elseif ($aReception) {
+            $nouveau = 'PARTIELLEMENT_RECU';
+        } else {
+            $nouveau = 'EMIS';
+        }
+
+        if ($nouveau !== $bc['statut']) {
+            $this->bcModel->update($idBc, ['statut' => $nouveau]);
+        }
+    }
+
+    /**
+     * Clôture le BC si : plus aucune ligne ouverte ET au moins une facture
+     * ET toutes les factures PAYEE ou ANNULEE (au moins une PAYEE).
+     * Puis clôture la demande d'achat.
+     */
+    public function cloturerSiTermine(int $idBc): void
+    {
+        $bc = $this->bcModel->find($idBc);
+        if ($bc === null) {
+            throw new RegleMetierException('BC_INTROUVABLE', 'Bon de commande introuvable.', 404);
         }
         if ($bc['statut'] === 'CLOTURE' || $bc['statut'] === 'ANNULE') {
             return;
         }
-        $lignes = $this->lignes->where('id_bc', $idBc)->findAll();
-        $ouverte = false;
-        $aReception = false;
-        foreach ($lignes as $ligne) {
-            $ouverte = $ouverte || $ligne['statut_ligne'] === 'OUVERTE';
-            $aReception = $aReception || montant_cmp((string) $ligne['quantite_acceptee_cumulee'], '0') > 0;
-        }
-        $nouveauStatut = $ouverte ? ($aReception ? 'PARTIELLEMENT_RECU' : 'EMIS') : 'RECU';
-        if ($bc['statut'] !== $nouveauStatut) {
-            $this->bonsCommande->update($idBc, ['statut' => $nouveauStatut]);
-            $this->audit->log(null, 'STATUT_BON_COMMANDE_MODIFIE', 'BON_COMMANDE', $idBc, ['statut' => $nouveauStatut]);
-        }
-    }
-
-    public function cloturerSiTermine(int $idBc): void
-    {
         if ($this->aLigneOuverte($idBc)) {
             return;
         }
-        foreach ($this->factures->where('id_bc', $idBc)->findAll() as $facture) {
-            if (! in_array($facture['statut'], ['PAYEE', 'ANNULEE'], true)) {
-                return;
-            }
+
+        $nonSoldees = $this->db->table('facture')
+            ->where('id_bc', $idBc)
+            ->whereNotIn('statut', ['PAYEE', 'ANNULEE'])
+            ->countAllResults();
+        if ($nonSoldees > 0) {
+            return;
         }
-        $bc = $this->bonsCommande->find($idBc);
-        if ($bc === null) {
-            throw new RegleMetierException('BON_COMMANDE_INTROUVABLE', 'Bon de commande introuvable.', 404);
+
+        $payees = $this->db->table('facture')
+            ->where('id_bc', $idBc)
+            ->where('statut', 'PAYEE')
+            ->countAllResults();
+        if ($payees === 0) {
+            return;
         }
-        if ($bc['statut'] !== 'CLOTURE') {
-            $this->db->transStart();
-            try {
-            $this->bonsCommande->update($idBc, ['statut' => 'CLOTURE']);
-            $this->demandeService->cloturer((int) $bc['id_demande_achat']);
-            $this->audit->log(null, 'BON_COMMANDE_CLOTURE', 'BON_COMMANDE', $idBc);
-            } catch (Throwable $e) {
-                $this->db->transRollback();
-                throw $e;
-            }
-            $this->db->transComplete();
-            if ($this->db->transStatus() === false) {
-                throw new RegleMetierException('CLOTURE_BON_COMMANDE_IMPOSSIBLE', 'Impossible de clôturer le bon de commande.', 500);
-            }
+
+        $this->db->transBegin();
+        try {
+            $this->bcModel->update($idBc, ['statut' => 'CLOTURE']);
+            $this->demandeAchat()->cloturer((int) $bc['id_demande_achat']);
+            $this->audit()->log(null, 'BC_CLOTURE', 'BON_COMMANDE', $idBc, []);
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
     }
 
-    public function lister(): array
+    // ------------------------------------------------------------------
+    // Dépendances d'autres modules (résolues à l'usage)
+    // ------------------------------------------------------------------
+
+    private function stock(): object
     {
-        return $this->bonsCommande->orderBy('id_bc', 'DESC')->findAll();
+        return $this->stock ??= $this->resoudre('\\App\\Domain\\Stock\\StockService');
     }
 
-    public function detail(int $idBc): array
+    private function demandeAchat(): object
     {
-        $bc = $this->bonsCommande->find($idBc);
-        if ($bc === null) {
-            throw new RegleMetierException('BON_COMMANDE_INTROUVABLE', 'Bon de commande introuvable.', 404);
+        return $this->demandeAchat ??= $this->resoudre('\\App\\Domain\\Demande\\DemandeAchatService');
+    }
+
+    private function numero(): object
+    {
+        return $this->numero ??= $this->resoudre('\\App\\Domain\\Socle\\NumeroService');
+    }
+
+    private function audit(): object
+    {
+        return $this->audit ??= $this->resoudre('\\App\\Domain\\Socle\\AuditService');
+    }
+
+    private function resoudre(string $classe): object
+    {
+        if (! class_exists($classe)) {
+            throw new RuntimeException("La classe $classe n'existe pas encore (module d'un autre propriétaire).");
         }
-        $bc['lignes'] = $this->lignes->where('id_bc', $idBc)->findAll();
-        return $bc;
+
+        return new $classe();
     }
 }
