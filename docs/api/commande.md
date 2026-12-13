@@ -52,3 +52,42 @@ Montants et quantités en texte (`"1005000.00"`, `"10.000"`).
 
 ## Services internes (appelés par d'autres modules)
 `BonCommandeService::aLigneOuverte(idBc)`, `majStatutBc(idBc)`, `cloturerSiTermine(idBc)`.
+
+## Bons de livraison (BL)
+
+| Méthode | Adresse | Rôles | Rôle |
+|---|---|---|---|
+| GET | /api/v1/bons-livraison?id_bc= | ACHAT, DG, FINANCE, MAGASINIER | Liste |
+| GET | /api/v1/bons-livraison/{id} | idem | Détail avec lignes |
+| POST | /api/v1/bons-livraison | ACHAT, MAGASINIER | Saisit le BL annoncé par le fournisseur |
+
+### POST /bons-livraison
+Entrée :
+`{ "id_bc": 7, "reference_fournisseur": "BL-F-001", "date_livraison": "2026-12-14", "lignes": [ { "id_bc_ligne": 12, "quantite_annoncee": "20.000" } ] }`
+Sortie (201) : `{ "ok": true, "data": { "id_bl": 3 } }`
+Erreurs : `BC_INTROUVABLE` (404), `BC_NON_RECEPTIONNABLE`, `BL_DEJA_SAISI`, `LIGNE_HORS_COMMANDE`, `LIGNE_NON_OUVERTE`, `LIGNE_EN_DOUBLE`, `QUANTITE_INVALIDE`, `DATE_INVALIDE`, `LIGNES_REQUISES`, `REFERENCE_BL_INVALIDE`.
+
+## Bons de retour
+
+| Méthode | Adresse | Rôles | Rôle |
+|---|---|---|---|
+| GET | /api/v1/bons-retour?statut= | ACHAT, DG, FINANCE, MAGASINIER | Liste (champ `en_retard`) |
+| GET | /api/v1/bons-retour/{id} | idem | Détail (+ `surplus` conservé éventuel) |
+| POST | /api/v1/bons-retour/{id}/accepter | MAGASINIER | Entrée : `{ "date_enlevement_prevue": "2026-12-20" }` |
+| POST | /api/v1/bons-retour/{id}/confirmer-enlevement | MAGASINIER | Clôture, sort la quantité de « à retourner » |
+| POST | /api/v1/bons-retour/{id}/garder | MAGASINIER | Surplus gardé : crée une demande de régularisation |
+| POST | /api/v1/bons-retour/{id}/decider | ACHAT, MAGASINIER | Après délai dépassé |
+
+### POST /bons-retour/{id}/decider
+Entrée : `{ "decision": "RELANCER|A_NOS_FRAIS|GARDER|REBUT", "commentaire": "...", "nouvelle_date": "2026-12-30" }`
+- `RELANCER` et `A_NOS_FRAIS` : `nouvelle_date` obligatoire (future).
+- `REBUT` : `commentaire` obligatoire (accord écrit du fournisseur).
+- `GARDER` : uniquement pour un surplus.
+Erreurs : `RETOUR_INTROUVABLE` (404), `RETOUR_DEJA_TRAITE` (409), `RETOUR_PAS_EN_RETARD`, `DECISION_INVALIDE`, `COMMENTAIRE_REQUIS`, `DATE_INVALIDE`, `DATE_PASSEE`, `RETOUR_NON_ACCEPTE`, `GARDER_IMPOSSIBLE`.
+
+Statuts : PROPOSE → ACCEPTE → CLOTURE ; PROPOSE/ACCEPTE → REFUSE (surplus gardé) ; REFUSE → ACCEPTE (régularisation rejetée).
+
+## Services internes (appelés par d'autres modules)
+`RetourService::creerRetour(idBrLigne, quantite, motif)` (appelé par la réception et par Mino),
+`surDemandeValidee(idDemande)` et `surDemandeRejetee(idDemande)` (événements de Fana),
+`SuiviRetour` (suivi automatique de Toky).

@@ -5,17 +5,46 @@
 // Routes du module commande
 // (ce fichier est déjà inclus dans le groupe api/v1 par Config/Routes.php, comme socle.php)
 
-// --- Bons de commande : lecture pour les rôles qui les consultent ---
+// --- Lecture : bons de commande, bons de livraison, bons de retour ---
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->group('', ['filter' => 'role:ACHAT,DG,FINANCE,MAGASINIER'], static function ($routes) {
-        $routes->get('bons-commande',           'Commande\BonCommandeController::index');
-        $routes->get('bons-commande/(:num)',    'Commande\BonCommandeController::voir/$1');
+        $routes->get('bons-commande',          'Commande\BonCommandeController::index');
+        $routes->get('bons-commande/(:num)',   'Commande\BonCommandeController::voir/$1');
+
+        $routes->get('bons-livraison',         'Commande\BonLivraisonController::index');
+        $routes->get('bons-livraison/(:num)',  'Commande\BonLivraisonController::voir/$1');
+
+        $routes->get('bons-retour',            'Commande\BonRetourController::index');
+        $routes->get('bons-retour/(:num)',     'Commande\BonRetourController::voir/$1');
     });
 });
 
-// --- Bons de commande : création réservée au rôle ACHAT ---
+// --- Création de bon de commande : ACHAT ---
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->group('', ['filter' => 'role:ACHAT'], static function ($routes) {
         $routes->post('bons-commande', 'Commande\BonCommandeController::creer');
+    });
+});
+
+// --- Saisie d'un BL : ACHAT ou MAGASINIER ---
+$routes->group('', ['filter' => 'auth'], static function ($routes) {
+    $routes->group('', ['filter' => 'role:ACHAT,MAGASINIER'], static function ($routes) {
+        $routes->post('bons-livraison', 'Commande\BonLivraisonController::creer');
+    });
+});
+
+// --- Retours : actions du magasinier ---
+$routes->group('', ['filter' => 'auth'], static function ($routes) {
+    $routes->group('', ['filter' => 'role:MAGASINIER'], static function ($routes) {
+        $routes->post('bons-retour/(:num)/accepter',            'Commande\BonRetourController::accepter/$1');
+        $routes->post('bons-retour/(:num)/confirmer-enlevement', 'Commande\BonRetourController::confirmerEnlevement/$1');
+        $routes->post('bons-retour/(:num)/garder',              'Commande\BonRetourController::garder/$1');
+    });
+});
+
+// --- Retours : décision après délai dépassé (magasinier ou service achat) ---
+$routes->group('', ['filter' => 'auth'], static function ($routes) {
+    $routes->group('', ['filter' => 'role:ACHAT,MAGASINIER'], static function ($routes) {
+        $routes->post('bons-retour/(:num)/decider', 'Commande\BonRetourController::decider/$1');
     });
 });
