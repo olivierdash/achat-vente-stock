@@ -157,6 +157,35 @@ final class StockServiceTest extends CIUnitTestCase
         $this->assertSame(0, $this->stockDb->table('mouvement_stock')->countAllResults());
     }
 
+    public function testLireRefuseUneReservationDejaSuperieureAuDisponible(): void
+    {
+        $this->insertStock(30, 31);
+
+        try {
+            $this->stockService()->lire(1);
+            $this->fail('Une réservation supérieure au disponible aurait dû être refusée.');
+        } catch (RegleMetierException $e) {
+            $this->assertSame('RESERVE_SUPERIEUR_DISPONIBLE', $e->codeErreur());
+        }
+    }
+
+    public function testEchecDeLaDestinationAnnuleLeRetraitDeLaSource(): void
+    {
+        $this->insertStock(30, 20);
+
+        try {
+            $this->stockService()->deplacer(1, 'DISPONIBLE', 'RESERVE', '6', 'RESERVATION', 7, 9);
+            $this->fail('La réservation aurait dû dépasser le disponible après le retrait.');
+        } catch (RegleMetierException $e) {
+            $this->assertSame('RESERVE_SUPERIEUR_DISPONIBLE', $e->codeErreur());
+        }
+
+        $stock = $this->stockRow();
+        $this->assertSame('30', (string) $stock['disponible']);
+        $this->assertSame('20', (string) $stock['reserve']);
+        $this->assertSame(0, $this->stockDb->table('mouvement_stock')->countAllResults());
+    }
+
     public function testEchecDuJournalAnnuleLeChangementDuCompteur(): void
     {
         $this->insertStock(0);

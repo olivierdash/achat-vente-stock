@@ -4,6 +4,7 @@ namespace App\Models\Stock;
 
 use CodeIgniter\Model;
 use InvalidArgumentException;
+use RuntimeException;
 
 class StockModel extends Model
 {
@@ -48,7 +49,11 @@ class StockModel extends Model
 
         $resultat = $this->db->query($sql, $params);
 
-        return $resultat !== false && $this->db->affectedRows() === 1;
+        if ($resultat === false) {
+            throw new RuntimeException('Impossible de retirer la quantité du stock.');
+        }
+
+        return $this->db->affectedRows() === 1;
     }
 
     public function ajouter(int $idProduit, string $compteur, string $quantite): bool
@@ -70,7 +75,11 @@ class StockModel extends Model
 
         $resultat = $this->db->query($sql, $params);
 
-        return $resultat !== false && $this->db->affectedRows() === 1;
+        if ($resultat === false) {
+            throw new RuntimeException('Impossible d’ajouter la quantité au stock.');
+        }
+
+        return $this->db->affectedRows() === 1;
     }
 
     private function colonne(string $compteur): string
