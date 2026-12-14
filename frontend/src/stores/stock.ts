@@ -5,6 +5,9 @@ import {
   type MouvementStock,
   type StockProduit
 } from '@/api/stock'
+import mock from '@/mocks/stock.json'
+
+const UTILISER_MOCK = false
 
 function messageErreur(erreur: unknown, messageParDefaut: string): string {
   if (
@@ -42,7 +45,9 @@ export const useStockStore = defineStore('stock', {
       this.erreur = null
 
       try {
-        this.stocks = await stockApi.lister()
+        this.stocks = UTILISER_MOCK
+          ? mock.stocks
+          : await stockApi.lister()
       } catch (erreur: unknown) {
         this.erreur = messageErreur(erreur, 'Impossible de charger le stock.')
       } finally {
@@ -58,13 +63,22 @@ export const useStockStore = defineStore('stock', {
       this.erreur = null
 
       try {
-        const [produit, mouvements] = await Promise.all([
-          stockApi.voir(idProduit),
-          stockApi.mouvements({ ...filtres, id_produit: idProduit })
-        ])
+        const [produit, mouvements] = UTILISER_MOCK
+          ? [
+              mock.stocks.find((stock) => stock.id_produit === idProduit) ?? null,
+              mock.mouvements.filter((mouvement) =>
+                mouvement.id_produit === idProduit
+                && (!filtres.date_debut || mouvement.date_mouvement.slice(0, 10) >= filtres.date_debut)
+                && (!filtres.date_fin || mouvement.date_mouvement.slice(0, 10) <= filtres.date_fin)
+              )
+            ]
+          : await Promise.all([
+              stockApi.voir(idProduit),
+              stockApi.mouvements({ ...filtres, id_produit: idProduit })
+            ])
 
         this.produitCourant = produit
-        this.mouvements = mouvements
+        this.mouvements = mouvements ?? []
       } catch (erreur: unknown) {
         this.produitCourant = null
         this.mouvements = []

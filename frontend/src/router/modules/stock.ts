@@ -6,6 +6,7 @@ import StockProduitDetail from '@/views/stock/StockProduitDetail.vue'
 export default {
   path: '/stock',
   component: { render: () => h(RouterView) },
+  meta: { roles: ['ACHAT', 'DG', 'MAGASINIER'] },
   children: [
     {
       path: '',

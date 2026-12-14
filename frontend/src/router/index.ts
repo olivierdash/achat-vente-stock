@@ -5,6 +5,7 @@ import Introuvable from '@/views/socle/Introuvable.vue'
 
 // Import des routes des modules
 import { socleRoutes } from './modules/socle'
+import stockRoutes from './modules/stock'
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/connexion' },
@@ -18,6 +19,7 @@ const routes: RouteRecordRaw[] = [
 
   // Routes des modules
   ...socleRoutes,
+  stockRoutes,
   
   // Route 404 par défaut
   { 
