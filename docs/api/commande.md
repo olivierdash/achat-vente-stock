@@ -91,3 +91,29 @@ Statuts : PROPOSE → ACCEPTE → CLOTURE ; PROPOSE/ACCEPTE → REFUSE (surplus 
 `RetourService::creerRetour(idBrLigne, quantite, motif)` (appelé par la réception et par Mino),
 `surDemandeValidee(idDemande)` et `surDemandeRejetee(idDemande)` (événements de Fana),
 `SuiviRetour` (suivi automatique de Toky).
+## Bons de réception (BR)
+
+| Méthode | Adresse | Rôles | Rôle |
+|---|---|---|---|
+| POST | /api/v1/bons-reception | MAGASINIER | Enregistre le BR en brouillon (un BR par BL) |
+| POST | /api/v1/bons-reception/{id}/valider | MAGASINIER | Valide : stock, quarantaine, retours, clôture des lignes |
+| GET | /api/v1/bons-reception/{id} | ACHAT, DG, FINANCE, MAGASINIER | Détail avec lignes |
+
+### POST /bons-reception
+Entrée :
+`{ "id_bl": 3, "lignes": [ { "id_bc_ligne": 12, "quantite_recue": "20.000", "quantite_acceptee": "12.000", "quantite_quarantaine": "0", "quantite_refusee_qualite": "2.000", "quantite_refusee_surplus": "6.000", "date_peremption": null } ] }`
+Sortie (201) : `{ "ok": true, "data": { "id_br": 5 } }`
+Erreurs : `BL_INTROUVABLE` (404), `BR_DEJA_SAISI`, `BC_NON_RECEPTIONNABLE`, `LIGNE_HORS_COMMANDE`, `LIGNE_NON_OUVERTE`, `LIGNE_EN_DOUBLE`, `QUANTITE_INVALIDE`, `REPARTITION_INCOHERENTE`, `DATE_INVALIDE`, `LIGNES_REQUISES`.
+
+### POST /bons-reception/{id}/valider
+Sortie : `{ "ok": true, "data": { "id_br": 5, "statut": "VALIDE" } }`
+Erreurs : `BR_INTROUVABLE` (404), `BR_DEJA_VALIDE` (409), `TOLERANCE_DEPASSEE`.
+Règles : tout dans une transaction ; le cumul accepté ne peut pas dépasser `ToleranceService::maxAccepte` ;
+EN_ROUTE → DISPONIBLE pour la part qui comble le reliquat, extérieur → DISPONIBLE pour le surplus accepté,
+extérieur → QUARANTAINE (+ lot), extérieur → A_RETOURNER pour les refus (un bon de retour par motif).
+
+`GET /bons-livraison` renvoie aussi `id_br` (null tant qu'aucun BR n'existe pour le BL).
+
+## Services internes (appelés par d'autres modules)
+`ReceptionService::accepterApresQuarantaine(idBcLigne, quantite, idUtilisateur): string` (appelé par Mino) :
+contrôle la tolérance, met à jour le cumul et le statut de la ligne, renvoie la part « en route ».

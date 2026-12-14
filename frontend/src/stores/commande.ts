@@ -3,9 +3,12 @@ import { ref } from 'vue'
 import {
   commandeApi,
   type BonCommande,
+  type BonLivraison,
+  type BonReception,
   type BonRetour,
   type DecisionRetard,
   type LivraisonPayload,
+  type ReceptionPayload,
 } from '@/api/commande'
 import mock from '@/mocks/commande.json'
 
@@ -16,6 +19,9 @@ export const useCommandeStore = defineStore('commande', () => {
   const bonCourant = ref<BonCommande | null>(null)
   const bonsRetour = ref<BonRetour[]>([])
   const retourCourant = ref<BonRetour | null>(null)
+  const livraisons = ref<BonLivraison[]>([])
+  const livraisonCourante = ref<BonLivraison | null>(null)
+  const receptionCourante = ref<BonReception | null>(null)
   const chargement = ref(false)
   const erreur = ref<string | null>(null)
 
@@ -63,6 +69,58 @@ export const useCommandeStore = defineStore('commande', () => {
       erreur.value = e?.message ?? 'Enregistrement impossible'
       return null
     }
+  }
+
+  async function chargerLivraisons() {
+    erreur.value = null
+    try {
+      livraisons.value = await commandeApi.listerLivraisons()
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Erreur de chargement'
+    }
+  }
+
+  async function chargerLivraison(id: number) {
+    erreur.value = null
+    try {
+      livraisonCourante.value = await commandeApi.obtenirLivraison(id)
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Erreur de chargement'
+    }
+  }
+
+  // ---------- Bons de réception ----------
+  async function chargerReception(id: number) {
+    erreur.value = null
+    try {
+      receptionCourante.value = await commandeApi.obtenirReception(id)
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Erreur de chargement'
+    }
+  }
+
+  async function creerReception(payload: ReceptionPayload): Promise<number | null> {
+    erreur.value = null
+    try {
+      const r = await commandeApi.creerReception(payload)
+      await chargerReception(r.id_br)
+      return r.id_br
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Enregistrement impossible'
+      return null
+    }
+  }
+
+  async function validerReception(id: number): Promise<boolean> {
+    erreur.value = null
+    try {
+      await commandeApi.validerReception(id)
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Validation impossible'
+      return false
+    }
+    await chargerReception(id)
+    return true
   }
 
   // ---------- Bons de retour ----------
@@ -119,8 +177,12 @@ export const useCommandeStore = defineStore('commande', () => {
   ) => agirSurRetour(id, () => commandeApi.deciderRetour(id, decision, commentaire, nouvelleDate))
 
   return {
-    bonsCommande, bonCourant, bonsRetour, retourCourant, chargement, erreur,
-    charger, chargerDetail, creer, creerLivraison,
+    bonsCommande, bonCourant, bonsRetour, retourCourant,
+    livraisons, livraisonCourante, receptionCourante,
+    chargement, erreur,
+    charger, chargerDetail, creer,
+    creerLivraison, chargerLivraisons, chargerLivraison,
+    chargerReception, creerReception, validerReception,
     chargerRetours, chargerRetour, accepterRetour, confirmerEnlevement, garderSurplus, deciderRetour,
   }
 })

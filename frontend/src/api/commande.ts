@@ -58,6 +58,58 @@ export interface LivraisonPayload {
   lignes: { id_bc_ligne: number; quantite_annoncee: string }[]
 }
 
+export interface LivraisonLigne {
+  id_bl_ligne: number
+  id_bc_ligne: number
+  quantite_annoncee: string
+  produit_nom: string
+  unite: string
+}
+
+export interface BonLivraison {
+  id_bl: number
+  id_bc: number
+  reference_fournisseur: string
+  date_livraison: string
+  reference_bc: string
+  fournisseur_nom?: string
+  id_br?: number | null
+  lignes?: LivraisonLigne[]
+}
+
+export interface SaisieReception {
+  quantite_recue: string
+  quantite_acceptee: string
+  quantite_quarantaine: string
+  quantite_refusee_qualite: string
+  quantite_refusee_surplus: string
+  date_peremption: string
+}
+
+export interface ReceptionLigne extends SaisieReception {
+  id_br_ligne: number
+  id_bc_ligne: number
+  produit_nom: string
+  unite: string
+  quantite_commandee: string
+  quantite_acceptee_cumulee: string
+}
+
+export interface BonReception {
+  id_br: number
+  reference: string
+  id_bl: number
+  statut: 'BROUILLON' | 'VALIDE'
+  reference_bl: string
+  reference_bc: string
+  lignes: ReceptionLigne[]
+}
+
+export interface ReceptionPayload {
+  id_bl: number
+  lignes: (SaisieReception & { id_bc_ligne: number })[]
+}
+
 export const commandeApi = {
   // Bons de commande
   listerBonsCommande: (statut?: string): Promise<BonCommande[]> =>
@@ -72,6 +124,22 @@ export const commandeApi = {
   // Bons de livraison
   creerLivraison: (payload: LivraisonPayload): Promise<{ id_bl: number }> =>
     http.post('/bons-livraison', payload) as Promise<{ id_bl: number }>,
+
+  listerLivraisons: (): Promise<BonLivraison[]> =>
+    http.get('/bons-livraison') as Promise<BonLivraison[]>,
+
+  obtenirLivraison: (id: number): Promise<BonLivraison> =>
+    http.get(`/bons-livraison/${id}`) as Promise<BonLivraison>,
+
+  // Bons de réception
+  creerReception: (payload: ReceptionPayload): Promise<{ id_br: number }> =>
+    http.post('/bons-reception', payload) as Promise<{ id_br: number }>,
+
+  obtenirReception: (id: number): Promise<BonReception> =>
+    http.get(`/bons-reception/${id}`) as Promise<BonReception>,
+
+  validerReception: (id: number): Promise<unknown> =>
+    http.post(`/bons-reception/${id}/valider`, {}),
 
   // Bons de retour
   listerBonsRetour: (statut?: string): Promise<BonRetour[]> =>

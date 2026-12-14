@@ -31,6 +31,12 @@ export const commandeRoutes: RouteRecordRaw[] = [
     component: () => import('@/views/commande/BonRetourDetail.vue'),
     meta: { roles: ['ACHAT', 'DG', 'FINANCE', 'MAGASINIER'] },
   },
+  {
+    path: '/bons-reception/nouveau',
+    name: 'bon-reception-formulaire',
+    component: () => import('@/views/commande/BonReceptionFormulaire.vue'),
+    meta: { roles: ['MAGASINIER'] },
+  },
 ]
 
 export default commandeRoutes
