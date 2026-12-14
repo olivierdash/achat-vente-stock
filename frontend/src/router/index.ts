@@ -24,6 +24,7 @@ const routes: RouteRecordRaw[] = [
   stockRoutes,
   quarantaineRoute,
   reclamationsRoute,
+  facturationRoutes as unknown as RouteRecordRaw,
   
   // Route 404 par défaut
   { 
