@@ -15,37 +15,15 @@ export interface AuthResponse {
 }
 
 // --- AUTH ---
-/*export const connecter = (
+export const connecter = (
   email: string,
   mot_de_passe: string,
 ): Promise<AuthResponse> =>
   http.post("/auth/connexion", {
     email,
     mot_de_passe,
-  }) as unknown as Promise<AuthResponse>;*/
+  }) as unknown as Promise<AuthResponse>;
 
-export const connecter = async (
-  email: string,
-  mot_de_passe: string,
-): Promise<any> => {
-  // 1. On effectue l'appel réseau
-  const reponse = await http.post("/auth/connexion", {
-    email,
-    mot_de_passe,
-  });
-
-  // 2. Si l'intercepteur a extrait l'objet et qu'on a le jeton en direct
-  if (reponse && (reponse as any).jeton) {
-    // On encapsule dans un faux objet 'data' pour nourrir le store d'Olivier
-    return {
-      data: {
-        data: reponse
-      }
-    };
-  }
-
-  return reponse;
-};
 
 export const moi = (): Promise<Utilisateur> =>
   http.get("/auth/moi") as unknown as Promise<Utilisateur>; // --- DEPARTEMENTS ---

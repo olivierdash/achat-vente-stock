@@ -128,14 +128,14 @@ const totalFacture = computed(() => {
 
 onMounted(async () => {
   try {
-    const response = await factureApi.bonsCommande();
-    if (!Array.isArray(response.data?.data)) {
+    const bcs = await factureApi.bonsCommande();
+    if (!Array.isArray(bcs)) {
       throw new Error('Format inattendu lors du chargement des bons de commande.');
     }
-    bcsOuverts.value = response.data.data;
+    bcsOuverts.value = bcs;
   } catch (err) {
     bcsOuverts.value = [];
-    erreurChargement.value = err?.response?.data?.erreur?.message || err?.message || "Impossible de récupérer les bons de commande ouverts depuis le serveur.";
+    erreurChargement.value = err?.message || "Impossible de récupérer les bons de commande ouverts depuis le serveur.";
   }
 });
 
@@ -150,17 +150,17 @@ const chargerReceptions = async () => {
 
   chargementReceptions.value = true;
   try {
-    const response = await factureApi.receptions(form.value.id_bc);
-    if (!Array.isArray(response.data?.data)) {
+    const receptions = await factureApi.receptions(form.value.id_bc);
+    if (numeroRequete !== requeteReceptions) return;
+    if (!Array.isArray(receptions)) {
       throw new Error('Format inattendu lors du chargement des lignes de réception.');
     }
-    if (numeroRequete !== requeteReceptions) return;
-    receptionsFacturables.value = response.data.data;
+    receptionsFacturables.value = receptions;
     receptionsChargees.value = true;
     if (receptionsFacturables.value.length > 0) ajouterLigne();
   } catch (err) {
     if (numeroRequete !== requeteReceptions) return;
-    erreurChargement.value = err?.response?.data?.erreur?.message || err?.message || "Impossible de charger les lignes de réception liées depuis le serveur.";
+    erreurChargement.value = err?.message || "Impossible de charger les lignes de réception liées depuis le serveur.";
   } finally {
     if (numeroRequete === requeteReceptions) chargementReceptions.value = false;
   }

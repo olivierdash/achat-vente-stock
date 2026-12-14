@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { factureApi } from '@/api/facturation';
 import donneesDemo from '@/mocks/facturation.json';
 
+// Interrupteur de développement. Aucun repli automatique : si l'API échoue, on affiche son erreur.
 const UTILISER_MOCK = false;
 
 // Déclaration des interfaces strictes pour remplacer les "any"
@@ -77,7 +78,7 @@ export const useFacturationStore = defineStore('facturation', {
         this.totalFactures = this.factures.length;
       } catch (err: any) {
         this.factures = [];
-        this.erreur = err.response?.data?.erreur?.message || "Erreur lors du chargement des factures depuis le serveur.";
+        this.erreur = err?.message || "Erreur lors du chargement des factures depuis le serveur.";
       } finally {
         this.chargement = false;
       }
@@ -98,7 +99,7 @@ export const useFacturationStore = defineStore('facturation', {
         this.factureCourante = reponse as unknown as Facture;
       } catch (err: any) {
         this.factureCourante = null;
-        this.erreur = err.response?.data?.erreur?.message || "Facture introuvable sur le serveur.";
+        this.erreur = err?.message || "Facture introuvable sur le serveur.";
       } finally {
         this.chargement = false;
       }
@@ -109,7 +110,7 @@ export const useFacturationStore = defineStore('facturation', {
       try {
         return await factureApi.saisir(donnees);
       } catch (err: any) {
-        this.erreur = err.response?.data?.erreur?.message || "Échec de l'enregistrement de la facture.";
+        this.erreur = err?.message || "Échec de l'enregistrement de la facture.";
         throw new Error(this.erreur || "Échec de l'enregistrement de la facture.");
       }
     },
@@ -119,8 +120,20 @@ export const useFacturationStore = defineStore('facturation', {
       try {
         return await factureApi.enregistrerPaiement(idFacture, donnees);
       } catch (err: any) {
-        this.erreur = err.response?.data?.erreur?.message || "Échec du traitement du paiement.";
+        this.erreur = err?.message || "Échec du traitement du paiement.";
         throw new Error(this.erreur || "Échec du traitement du paiement.");
+      }
+    },
+
+    async annulerFacture(id: number): Promise<any> {
+      this.erreur = null;
+      try {
+        const res = await factureApi.annuler(id);
+        await this.chargerFactureUnique(id);
+        return res;
+      } catch (err: any) {
+        this.erreur = err?.message || "Échec de l'annulation de la facture.";
+        throw new Error(this.erreur || "Échec de l'annulation de la facture.");
       }
     },
 

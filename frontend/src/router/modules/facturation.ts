@@ -18,7 +18,7 @@ export default {
       component: pages['../../views/facturation/FactureFormulaire.vue'] as unknown as Component
     },
     {
-      path: ':id',
+      path: ':id(\\d+)',
       name: 'FactureDetail',
       component: pages['../../views/facturation/FactureDetail.vue'] as unknown as Component,
       props: true
