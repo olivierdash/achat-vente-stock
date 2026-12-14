@@ -2,9 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useCommandeStore } from '@/stores/commande'
 import { formatDate } from '@/utils/format'
-import PageCommande from '@/components/commande/PageCommande.vue'
-import CarteCommande from '@/components/commande/CarteCommande.vue'
-import BadgeStatut from '@/components/commande/BadgeStatut.vue'
 
 const store = useCommandeStore()
 const filtre = ref('')
@@ -14,74 +11,57 @@ function charger() {
 }
 
 onMounted(charger)
-
-const motifs: Record<string, string> = { SURPLUS: 'Surplus', QUALITE: 'Qualité', AUTRE: 'Autre' }
 </script>
 
 <template>
-  <PageCommande titre="Bons de retour" soustitre="Produits refusés à renvoyer au fournisseur">
-    <template #actions>
-      <select v-model="filtre" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" @change="charger">
-        <option value="">Tous les statuts</option>
+  <div class="p-4">
+    <h1 class="text-xl font-semibold mb-4">Bons de retour</h1>
+
+    <label class="block mb-3">
+      <span class="text-sm mr-2">Statut</span>
+      <select v-model="filtre" class="border p-1" @change="charger">
+        <option value="">Tous</option>
         <option value="PROPOSE">Proposé</option>
         <option value="ACCEPTE">Accepté</option>
         <option value="REFUSE">Refusé (surplus gardé)</option>
         <option value="CLOTURE">Clôturé</option>
       </select>
-    </template>
+    </label>
 
-    <p v-if="store.erreur" class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
-      {{ store.erreur }}
-    </p>
+    <p v-if="store.chargement">Chargement…</p>
+    <p v-else-if="store.erreur" class="text-red-600">{{ store.erreur }}</p>
+    <p v-else-if="store.bonsRetour.length === 0">Aucun bon de retour.</p>
 
-    <CarteCommande>
-      <p v-if="store.chargement" class="text-slate-500 text-sm">Chargement…</p>
-      <p v-else-if="store.bonsRetour.length === 0" class="text-center text-slate-500 py-8">
-        Aucun bon de retour.
-      </p>
-
-      <div v-else class="overflow-x-auto -m-5">
-        <table class="w-full text-sm">
-          <thead class="bg-slate-50 text-slate-600 text-left">
-            <tr>
-              <th class="px-5 py-3 font-medium">Référence</th>
-              <th class="px-5 py-3 font-medium">Produit</th>
-              <th class="px-5 py-3 font-medium text-right">Quantité</th>
-              <th class="px-5 py-3 font-medium">Motif</th>
-              <th class="px-5 py-3 font-medium">Fournisseur</th>
-              <th class="px-5 py-3 font-medium">Date limite</th>
-              <th class="px-5 py-3 font-medium">Statut</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr
-              v-for="r in store.bonsRetour"
-              :key="r.id_retour"
-              :class="r.en_retard ? 'bg-red-50/60 hover:bg-red-50' : 'hover:bg-slate-50'"
-            >
-              <td class="px-5 py-3">
-                <router-link
-                  :to="{ name: 'bon-retour-detail', params: { id: r.id_retour } }"
-                  class="font-medium text-blue-600 hover:underline"
-                >
-                  {{ r.reference }}
-                </router-link>
-              </td>
-              <td class="px-5 py-3">{{ r.produit_nom }}</td>
-              <td class="px-5 py-3 text-right tabular-nums">{{ r.quantite }} {{ r.unite }}</td>
-              <td class="px-5 py-3">{{ motifs[r.motif] ?? r.motif }}</td>
-              <td class="px-5 py-3">{{ r.fournisseur_nom }}</td>
-              <td class="px-5 py-3">
-                {{ formatDate(r.date_limite) }}
-                <span v-if="r.en_retard" class="ml-1 inline-block px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-medium">
-                  En retard
-                </span>
-              </td>
-              <td class="px-5 py-3"><BadgeStatut :statut="r.statut" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </CarteCommande>
-  </PageCommande>
+    <table v-else class="w-full text-sm border">
+      <thead class="bg-gray-100 text-left">
+        <tr>
+          <th class="p-2">Référence</th>
+          <th class="p-2">Produit</th>
+          <th class="p-2 text-right">Quantité</th>
+          <th class="p-2">Motif</th>
+          <th class="p-2">Fournisseur</th>
+          <th class="p-2">Limite</th>
+          <th class="p-2">Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in store.bonsRetour" :key="r.id_retour" class="border-t">
+          <td class="p-2">
+            <router-link :to="{ name: 'bon-retour-detail', params: { id: r.id_retour } }" class="text-blue-600">
+              {{ r.reference }}
+            </router-link>
+          </td>
+          <td class="p-2">{{ r.produit_nom }}</td>
+          <td class="p-2 text-right">{{ r.quantite }} {{ r.unite }}</td>
+          <td class="p-2">{{ r.motif }}</td>
+          <td class="p-2">{{ r.fournisseur_nom }}</td>
+          <td class="p-2">
+            {{ formatDate(r.date_limite) }}
+            <span v-if="r.en_retard" class="ml-1 text-red-600 font-semibold">En retard</span>
+          </td>
+          <td class="p-2">{{ r.statut }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </template>
