@@ -1,9 +1,5 @@
 import { defineStore } from 'pinia';
 import { factureApi } from '@/api/facturation';
-import donneesDemo from '@/mocks/facturation.json';
-
-// Interrupteur de développement. Aucun repli automatique : si l'API échoue, on affiche son erreur.
-const UTILISER_MOCK = false;
 
 // Déclaration des interfaces strictes pour remplacer les "any"
 export interface FactureLigne {
@@ -66,15 +62,13 @@ export const useFacturationStore = defineStore('facturation', {
       this.chargement = true;
       this.erreur = null;
 
-      if (UTILISER_MOCK) {
-        this.chargerFacturesDemo(filtres);
-        this.chargement = false;
-        return;
-      }
-
       try {
         const reponse = await factureApi.liste(filtres);
-        this.factures = reponse as unknown as Facture[]; 
+        if (!Array.isArray(reponse)) {
+          throw new Error('Le serveur a renvoyé un format invalide pour la liste des factures.');
+        }
+
+        this.factures = reponse as Facture[];
         this.totalFactures = this.factures.length;
       } catch (err: any) {
         this.factures = [];
@@ -87,12 +81,6 @@ export const useFacturationStore = defineStore('facturation', {
     async chargerFactureUnique(id: number) {
       this.chargement = true;
       this.erreur = null;
-
-      if (UTILISER_MOCK) {
-        this.factureCourante = (donneesDemo.factures as Facture[]).find((f) => f.id_facture === id) || null;
-        this.chargement = false;
-        return;
-      }
 
       try {
         const reponse = await factureApi.getById(id);
@@ -135,17 +123,6 @@ export const useFacturationStore = defineStore('facturation', {
         this.erreur = err?.message || "Échec de l'annulation de la facture.";
         throw new Error(this.erreur || "Échec de l'annulation de la facture.");
       }
-    },
-
-    chargerFacturesDemo(filtres: Record<string, string | number> = {}) {
-      const filtre = (donneesDemo.factures as Facture[]).filter((f) =>
-        (!filtres.statut || f.statut === filtres.statut) &&
-        (!filtres.id_bc || f.id_bc === Number(filtres.id_bc))
-      );
-      this.totalFactures = filtre.length;
-      const dec = Number(filtres.decalage) || 0;
-      const lim = Number(filtres.limite) || filtre.length;
-      this.factures = filtre.slice(dec, dec + lim);
     }
   }
 });

@@ -39,26 +39,17 @@ class FactureController extends BaseApiController
         $limite = max(1, min(100, (int) ($this->request->getGet('limite') ?? 20)));
         $decalage = max(0, (int) ($this->request->getGet('decalage') ?? 0));
 
-        // Format conforme Succès : { "ok": true, "data": ... }
-        return $this->respond([
-            'ok'         => true,
-            'data'       => $this->factureModel->liste($filtres, $limite, $decalage),
-            'pagination' => [
-                'limite'   => $limite,
-                'decalage' => $decalage,
-                'total'    => $this->factureModel->compter($filtres),
-            ],
-        ]);
+        return $this->ok($this->factureModel->liste($filtres, $limite, $decalage));
     }
 
     public function lignesFacturables()
     {
         $idBc = (int) $this->request->getGet('id_bc');
         if ($idBc < 1) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'BC_REQUIS', 'message' => 'L’identifiant du bon de commande est obligatoire.'],
-            ], 422);
+            return $this->erreur(
+                'BC_REQUIS',
+                'L’identifiant du bon de commande est obligatoire.'
+            );
         }
 
         $lignes = Database::connect()->query(
@@ -86,17 +77,18 @@ class FactureController extends BaseApiController
             [$idBc]
         )->getResultArray();
 
-        return $this->respond(['ok' => true, 'data' => $lignes]);
+        return $this->ok($lignes);
     }
 
     public function creer()
     {
         $payload = $this->request->getJSON(true);
         if (!is_array($payload)) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'INVALID_JSON', 'message' => 'Le corps de la requête doit être un objet JSON.']
-            ], 400);
+            return $this->erreur(
+                'INVALID_JSON',
+                'Le corps de la requête doit être un objet JSON.',
+                400
+            );
         }
 
         try {
@@ -108,18 +100,18 @@ class FactureController extends BaseApiController
                 $this->idUtilisateur()
             );
 
-            return $this->respond([
-                'ok' => true,
-                'data' => [
+            return $this->ok([
                     'id_facture' => $idFacture,
                     'message'    => 'Facture enregistrée et rapprochée.',
-                ]
-            ], 201);
+                ], 201);
+        } catch (RegleMetierException $exception) {
+            return $this->erreur(
+                $exception->codeErreur(),
+                $exception->getMessage(),
+                $exception->statutHttp()
+            );
         } catch (DomainException $exception) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'REGLE_METIER_VIOLATION', 'message' => $exception->getMessage()]
-            ], 422); // Statut 422 requis pour les refus de règles métier
+            return $this->erreur('REGLE_METIER_VIOLATION', $exception->getMessage());
         }
     }
 
@@ -127,19 +119,12 @@ class FactureController extends BaseApiController
     {
         $facture = $this->factureModel->avecSolde($id);
         if ($facture === null) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'NOT_FOUND', 'message' => 'Facture introuvable.']
-            ], 404);
+            return $this->erreur('NOT_FOUND', 'Facture introuvable.', 404);
         }
 
-        // Utilisation de la méthode exacte fournie dans votre modèle : lignesDetaillees
         $facture['lignes'] = $this->factureLigneModel->lignesDetaillees($id);
 
-        return $this->respond([
-            'ok'   => true,
-            'data' => $facture
-        ]);
+        return $this->ok($facture);
     }
 
     public function annuler(int $id)
@@ -147,21 +132,18 @@ class FactureController extends BaseApiController
         try {
             $this->factureService->annuler($id, $this->idUtilisateur());
         } catch (PageNotFoundException $exception) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'NOT_FOUND', 'message' => $exception->getMessage()]
-            ], 404);
+            return $this->erreur('NOT_FOUND', $exception->getMessage(), 404);
+        } catch (RegleMetierException $exception) {
+            return $this->erreur(
+                $exception->codeErreur(),
+                $exception->getMessage(),
+                $exception->statutHttp()
+            );
         } catch (DomainException $exception) {
-            return $this->respond([
-                'ok' => false,
-                'erreur' => ['code' => 'REGLE_METIER_VIOLATION', 'message' => $exception->getMessage()]
-            ], 422);
+            return $this->erreur('REGLE_METIER_VIOLATION', $exception->getMessage());
         }
 
-        return $this->respond([
-            'ok'   => true,
-            'data' => ['message' => 'Facture annulée.']
-        ]);
+        return $this->ok(['message' => 'Facture annulée.']);
     }
 
     private function idUtilisateur(): int
