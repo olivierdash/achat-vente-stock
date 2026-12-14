@@ -1,0 +1,40 @@
+{
+  "stocks": [
+    {
+      "id_produit": 1,
+      "code": "SUC-001",
+      "nom": "Sucre blanc",
+      "unite": "t",
+      "disponible": "30.000",
+      "reserve": "5.000",
+      "en_route": "40.000",
+      "quarantaine": "2.000",
+      "a_retourner": "1.000",
+      "utilisable": "65.000"
+    }
+  ],
+  "mouvements": [
+    {
+      "id_mouvement": 1,
+      "id_produit": 1,
+      "compteur_source": "EN_ROUTE",
+      "compteur_cible": "DISPONIBLE",
+      "quantite": "30.000",
+      "type_document": "BR",
+      "id_document": 1,
+      "id_utilisateur": 1,
+      "date_mouvement": "2026-12-10 10:00:00"
+    },
+    {
+      "id_mouvement": 2,
+      "id_produit": 1,
+      "compteur_source": null,
+      "compteur_cible": "EN_ROUTE",
+      "quantite": "40.000",
+      "type_document": "BC",
+      "id_document": 1,
+      "id_utilisateur": 1,
+      "date_mouvement": "2026-12-11 11:00:00"
+    }
+  ]
+}
