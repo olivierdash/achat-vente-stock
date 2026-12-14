@@ -41,3 +41,27 @@ en route. Un retour transfère la quantité vers `A_RETOURNER` et crée un bon d
 retour qualité. Un rebut retire la quantité du système et journalise la perte
 au prix unitaire du bon de commande. La décision et les opérations associées
 sont atomiques.
+
+## Réclamations
+
+| Méthode | Adresse | Rôle |
+|---|---|---|
+| GET | `/api/v1/reclamations` | Liste des réclamations avec commande et produit |
+| POST | `/api/v1/reclamations` | Crée une réclamation pour une ligne de BC |
+| PATCH | `/api/v1/reclamations/{id}` | Change le statut et renseigne la résolution |
+
+Création :
+
+```json
+{
+  "id_bc_ligne": 2,
+  "type": "DETERIORATION",
+  "commentaire": "Huit sacs déchirés",
+  "quantite": "8.000"
+}
+```
+
+Les types possibles sont `DETERIORATION`, `MAUVAISE_QUALITE` et `AUTRE`.
+La quantité concernée est facultative. Une réclamation est créée au statut
+`OUVERTE`. Les statuts disponibles sont `OUVERTE`, `EN_COURS`, `RESOLUE` et
+`REJETEE`; les créations et changements de statut sont audités.

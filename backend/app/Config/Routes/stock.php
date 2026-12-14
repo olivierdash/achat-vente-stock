@@ -12,4 +12,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
 
     $routes->get('quarantaine', 'Stock\QuarantaineController::index');
     $routes->post('quarantaine/(:num)/sortir', 'Stock\QuarantaineController::sortir/$1');
+
+    $routes->get('reclamations', 'Stock\ReclamationController::index');
+    $routes->post('reclamations', 'Stock\ReclamationController::creer');
+    $routes->patch('reclamations/(:num)', 'Stock\ReclamationController::changerStatut/$1');
 });
