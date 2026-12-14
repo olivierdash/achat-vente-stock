@@ -21,6 +21,16 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     });
 });
 
+// --- Reliquats : service achat (lecture aussi pour la DG) ---
+$routes->group('', ['filter' => 'auth'], static function ($routes) {
+    $routes->group('', ['filter' => 'role:ACHAT,DG'], static function ($routes) {
+        $routes->get('reliquats', 'Commande\ReliquatController::index');
+    });
+    $routes->group('', ['filter' => 'role:ACHAT'], static function ($routes) {
+        $routes->post('reliquats/(:num)/decision', 'Commande\ReliquatController::decider/$1');
+    });
+});
+
 // --- Création de bon de commande : ACHAT ---
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->group('', ['filter' => 'role:ACHAT'], static function ($routes) {

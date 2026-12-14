@@ -6,9 +6,11 @@ import {
   type BonLivraison,
   type BonReception,
   type BonRetour,
+  type DecisionReliquat,
   type DecisionRetard,
   type LivraisonPayload,
   type ReceptionPayload,
+  type Reliquat,
 } from '@/api/commande'
 import mock from '@/mocks/commande.json'
 
@@ -22,6 +24,7 @@ export const useCommandeStore = defineStore('commande', () => {
   const livraisons = ref<BonLivraison[]>([])
   const livraisonCourante = ref<BonLivraison | null>(null)
   const receptionCourante = ref<BonReception | null>(null)
+  const reliquats = ref<Reliquat[]>([])
   const chargement = ref(false)
   const erreur = ref<string | null>(null)
 
@@ -176,13 +179,45 @@ export const useCommandeStore = defineStore('commande', () => {
     nouvelleDate: string | null,
   ) => agirSurRetour(id, () => commandeApi.deciderRetour(id, decision, commentaire, nouvelleDate))
 
+  // ---------- Reliquats ----------
+  async function chargerReliquats(enRetard = false) {
+    chargement.value = true
+    erreur.value = null
+    try {
+      reliquats.value = await commandeApi.listerReliquats(enRetard)
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Erreur de chargement'
+    } finally {
+      chargement.value = false
+    }
+  }
+
+  async function deciderReliquat(
+    idBcLigne: number,
+    decision: DecisionReliquat,
+    commentaire: string | null,
+    nouvelleDate: string | null,
+    enRetard = false,
+  ): Promise<boolean> {
+    erreur.value = null
+    try {
+      await commandeApi.deciderReliquat(idBcLigne, decision, commentaire, nouvelleDate)
+    } catch (e: any) {
+      erreur.value = e?.message ?? 'Décision impossible'
+      return false
+    }
+    await chargerReliquats(enRetard)
+    return true
+  }
+
   return {
     bonsCommande, bonCourant, bonsRetour, retourCourant,
-    livraisons, livraisonCourante, receptionCourante,
+    livraisons, livraisonCourante, receptionCourante, reliquats,
     chargement, erreur,
     charger, chargerDetail, creer,
     creerLivraison, chargerLivraisons, chargerLivraison,
     chargerReception, creerReception, validerReception,
     chargerRetours, chargerRetour, accepterRetour, confirmerEnlevement, garderSurplus, deciderRetour,
+    chargerReliquats, deciderReliquat,
   }
 })

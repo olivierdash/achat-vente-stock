@@ -117,3 +117,25 @@ extérieur → QUARANTAINE (+ lot), extérieur → A_RETOURNER pour les refus (u
 ## Services internes (appelés par d'autres modules)
 `ReceptionService::accepterApresQuarantaine(idBcLigne, quantite, idUtilisateur): string` (appelé par Mino) :
 contrôle la tolérance, met à jour le cumul et le statut de la ligne, renvoie la part « en route ».
+
+## Reliquats
+
+| Méthode | Adresse | Rôles | Rôle |
+|---|---|---|---|
+| GET | /api/v1/reliquats?en_retard=1 | ACHAT, DG | Lignes ouvertes avec un reste à livrer |
+| POST | /api/v1/reliquats/{idBcLigne}/decision | ACHAT | Décision sur un reliquat |
+
+### GET /reliquats
+Chaque élément : `id_bc_ligne`, `reference_bc`, `produit_nom`, `unite`, `fournisseur_nom`, `quantite_commandee`,
+`quantite_acceptee_cumulee`, `reliquat`, `prix_unitaire`, `budget_a_liberer`, `date_promise`, `en_retard`,
+`partiel`, `nb_relances`, `max_relances`, `relances_restantes`.
+
+### POST /reliquats/{idBcLigne}/decision
+Entrée : `{ "decision": "RELANCER|ANNULER_RESTE|COMMANDER_AILLEURS", "commentaire": "...", "nouvelle_date": "2026-12-30" }`
+- `RELANCER` : `nouvelle_date` obligatoire (future) ; refusé si `nb_relances` a atteint le paramètre `MAX_RELANCES` (2 par défaut).
+- `ANNULER_RESTE` : « en route » diminue du reliquat, la ligne est close (CLOTUREE, ou ANNULEE si rien n'a été reçu), budget libéré indiqué dans l'audit.
+- `COMMANDER_AILLEURS` : annule le reste, puis crée un brouillon de demande d'achat pour la quantité annulée.
+Erreurs : `LIGNE_INTROUVABLE` (404), `LIGNE_NON_OUVERTE` (409), `RELIQUAT_DEJA_TRAITE` (409), `AUCUN_RELIQUAT`, `DECISION_INVALIDE`, `DATE_INVALIDE`, `RELANCES_EPUISEES`, `QUARANTAINE_EN_COURS`.
+
+## Services internes
+`ReliquatService::annulerReste(idBcLigne, idUtilisateur)` ; `SuiviReliquat` (suivi automatique de Toky : début = dernier BR, limite = date promise).
