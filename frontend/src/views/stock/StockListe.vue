@@ -12,6 +12,7 @@ onMounted(() => {
 <template>
   <main class="page-stock">
     <h1>État du stock</h1>
+    <RouterLink :to="{ name: 'QuarantaineListe' }">Consulter la quarantaine</RouterLink>
 
     <p v-if="store.chargement" role="status">Chargement du stock…</p>
     <p v-else-if="store.erreur" class="erreur" role="alert">{{ store.erreur }}</p>
