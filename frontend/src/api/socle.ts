@@ -24,6 +24,7 @@ export const connecter = (
     mot_de_passe,
   }) as unknown as Promise<AuthResponse>;
 
+
 export const moi = (): Promise<Utilisateur> =>
   http.get("/auth/moi") as unknown as Promise<Utilisateur>; // --- DEPARTEMENTS ---
 export const getDepartements = () => http.get("/departements");

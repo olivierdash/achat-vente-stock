@@ -11,6 +11,7 @@
         <span>Notifications récentes</span>
         <button v-if="nombreNonLues > 0" @click="marquerToutLu" class="btn-tout-lire">Tout lire</button>
       </div>
+      <div v-if="erreur" class="erreur-notifications" role="alert">{{ erreur }}</div>
       <div class="liste-alertes-mini">
         <div v-for="notif in apercuNotifications" :key="notif.id_notification" :class="['item-notif-mini', { 'non-lue': !notif.est_lu }]">
           <p class="txt-notif-mini">{{ notif.message }}</p>
@@ -25,40 +26,53 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
-import axios from 'axios';
+import { factureApi } from '@/api/facturation';
 
 const nombreNonLues = ref(0);
 const apercuNotifications = ref([]);
 const menuOuvert = ref(false);
+const erreur = ref('');
 let minuteur = null;
 
 const chargerDonnees = async () => {
+  erreur.value = '';
   try {
-    const resCount = await axios.get('/api/v1/notifications/non-lues/nombre');
-    nombreNonLues.value = resCount.data.data.nombre;
+    const [compteur, notifications] = await Promise.all([
+      factureApi.getNombreNonLues(),
+      factureApi.listerNotifications()
+    ]);
 
-    const resListe = await axios.get('/api/v1/notifications');
-    apercuNotifications.value = resListe.data.data.slice(0, 5); // Garde les 5 plus récentes
+    if (!Array.isArray(notifications) || !Number.isFinite(Number(compteur?.nombre))) {
+      throw new Error('Format inattendu lors du chargement des notifications.');
+    }
+
+    nombreNonLues.value = Number(compteur.nombre);
+    apercuNotifications.value = notifications.slice(0, 5);
   } catch (e) {
-    // Mode démo silencieux si l'API est absente
-    nombreNonLues.value = 2;
-    apercuNotifications.value = [
-      { id_notification: 1, message: "Facture #1 bloquée : Écart de quantité de sucre détecté.", est_lu: 0 },
-      { id_notification: 2, message: "Alerte Échéance : Retard sur le lot de béton #105.", est_lu: 0 }
-    ];
+    nombreNonLues.value = 0;
+    apercuNotifications.value = [];
+    erreur.value = e?.message || 'Impossible de charger les notifications.';
   }
 };
 
 const basculerMenu = () => { menuOuvert.value = !menuOuvert.value; };
 
 const marquerLue = async (id) => {
-  try { await axios.post(`/api/v1/notifications/${id}/lue`); } catch {}
-  await chargerDonnees();
+  try {
+    await factureApi.marquerNotificationLue(id);
+    await chargerDonnees();
+  } catch (e) {
+    erreur.value = e?.message || 'Impossible de marquer la notification comme lue.';
+  }
 };
 
 const marquerToutLu = async () => {
-  try { await axios.post('/api/v1/notifications/tout-lire'); } catch {}
-  await chargerDonnees();
+  try {
+    await factureApi.marquerToutLu();
+    await chargerDonnees();
+  } catch (e) {
+    erreur.value = e?.message || 'Impossible de tout marquer comme lu.';
+  }
 };
 
 onMounted(() => {
@@ -75,6 +89,7 @@ onUnmounted(() => { clearInterval(minuteur); });
 .cloche-declencheur { position: relative; padding: 8px; font-size: 20px; }
 .pastille-nombre { position: absolute; top: 0; right: 0; background: #dc3545; color: white; font-size: 10px; font-weight: bold; border-radius: 10px; padding: 2px 6px; font-family: monospace; }
 .menu-notifications-deroulant { position: absolute; top: 40px; right: 0; width: 300px; background: white; border: 1px solid #ccc; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); z-index: 1000; font-family: Arial, sans-serif; cursor: default; }
+.erreur-notifications { padding: 10px; color: #842029; background: #f8d7da; border-bottom: 1px solid #f5c2c7; font-size: 12px; }
 .entete-deroulant { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #f8f9fa; border-bottom: 1px solid #eee; font-size: 12px; font-weight: bold; }
 .btn-tout-lire { background: transparent; border: none; color: #0d6efd; font-weight: bold; cursor: pointer; font-size: 11px; }
 .liste-alertes-mini { max-height: 250px; overflow-y: auto; }
