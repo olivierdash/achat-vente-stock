@@ -20,12 +20,6 @@ export const commandeRoutes: RouteRecordRaw[] = [
     meta: { roles: ['ACHAT', 'MAGASINIER'] },
   },
   {
-    path: '/bons-reception/nouveau',
-    name: 'bon-reception-formulaire',
-    component: () => import('@/views/commande/BonReceptionFormulaire.vue'),
-    meta: { roles: ['MAGASINIER'] },
-  },
-  {
     path: '/bons-retour',
     name: 'bons-retour',
     component: () => import('@/views/commande/BonsRetourListe.vue'),
@@ -38,10 +32,10 @@ export const commandeRoutes: RouteRecordRaw[] = [
     meta: { roles: ['ACHAT', 'DG', 'FINANCE', 'MAGASINIER'] },
   },
   {
-    path: '/reliquats',
-    name: 'reliquats',
-    component: () => import('@/views/commande/ReliquatsListe.vue'),
-    meta: { roles: ['ACHAT', 'DG'] },
+    path: '/bons-reception/nouveau',
+    name: 'bon-reception-formulaire',
+    component: () => import('@/views/commande/BonReceptionFormulaire.vue'),
+    meta: { roles: ['MAGASINIER'] },
   },
 ]
 
