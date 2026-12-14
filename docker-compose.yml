@@ -1,0 +1,95 @@
+
+services:
+  # Serveur PHP + Apache
+  app:
+    image: php-for-framework:8.4
+    container_name: backendAVS
+    ports:
+      - "8080:80"
+    environment:
+      mysql_username: root
+      mysql_password: ""
+      mysql_port: "3306"
+      mysql_host: mysql
+      mysql_db: avs
+    volumes:
+      - type: bind
+        source: ${USERPROFILE}\.ssh
+        target: /root/.ssh
+        read_only: true
+
+      - type: bind
+        source: .
+        target: /var/www/html
+
+      - type: bind
+        source: ./docker/apache/000-default.conf
+        target: /etc/apache2/sites-available/000-default.conf
+
+      - type: bind
+        source: ./backend
+        target: /backend
+
+      
+      - type: volume
+        source: extension
+        target: /root/.vscode-server/extensions
+
+      - type: volume
+        source: volume-web
+        target: /root/.php
+        volume:
+          subpath: avs/php-cache
+
+    networks:
+      - dev-network
+      - database-network
+
+# instance de la seconde images pour l'utilisation de javascript dans le projet
+  javascript-module:
+    image: javascript:1.0
+    container_name: frontendAVS
+    working_dir: /app
+    command: sleep infinity
+    ports:
+      - "3010:3000"
+    volumes:
+      - type: bind
+        source: ./frontend
+        target: /app
+
+      - type: bind
+        source: ${USERPROFILE}\.ssh
+        target: /root/.ssh
+        read_only: true
+
+      - type: volume
+        source: extension
+        target: /root/.vscode-server/extensions
+
+      - type: volume
+        source: volume-web
+        target: /root/.npm
+        volume:
+          subpath: avs/npm-cache
+
+    networks:
+      - database-network
+      - dev-network
+
+networks:
+  dev-network:
+    external: true
+    name: dev-network
+  database-network:
+    external: true
+    name: database-network
+
+volumes:
+  extension:
+    name: extension
+    external: true
+  volume-web:
+    name: volume-web
+    external: true
+#
