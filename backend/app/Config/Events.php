@@ -55,3 +55,18 @@ Events::on('pre_system', static function (): void {
         }
     }
 });
+
+
+// Événements du module Demande (déclenchés par Fana, écoutés par Aristide)
+Events::on('demande.validee', static function ($idDemande) {
+    // On vérifie que la classe existe pour éviter un crash si la branche d'Aristide n'est pas encore fusionnée
+    if (class_exists(\App\Domain\Commande\RetourService::class)) {
+        (new \App\Domain\Commande\RetourService())->surDemandeValidee((int) $idDemande);
+    }
+});
+
+Events::on('demande.rejetee', static function ($idDemande) {
+    if (class_exists(\App\Domain\Commande\RetourService::class)) {
+        (new \App\Domain\Commande\RetourService())->surDemandeRejetee((int) $idDemande);
+    }
+});
