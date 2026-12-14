@@ -1,3 +1,5 @@
+
+
 CREATE TABLE roles (
     id_role INT AUTO_INCREMENT PRIMARY KEY,
     libelle VARCHAR(50) NOT NULL UNIQUE
@@ -25,7 +27,7 @@ CREATE TABLE utilisateur (
         FOREIGN KEY (id_departement) REFERENCES departement(id_departement)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- departement et utilisateur se référencent l'un l'autre :
+-- departement et utilisateur se référencent l'un l'autre : 
 -- on ajoute le lien manager après la création des deux tables.
 ALTER TABLE departement
     ADD CONSTRAINT fk_departement_manager

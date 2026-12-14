@@ -9,12 +9,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
+
   server: {
+    port: 3000,
+    host: true,
+    strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-      }
-    }
-  }
+        target: 'http://app:80',
+        changeOrigin: true
+      },
+    },
+  },
 })
