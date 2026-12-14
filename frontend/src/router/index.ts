@@ -1,51 +1,59 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import Connexion from '@/views/socle/Connexion.vue'
-import Introuvable from '@/views/socle/Introuvable.vue'
-
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+} from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+import Connexion from "@/views/socle/Connexion.vue";
+import Introuvable from "@/views/socle/Introuvable.vue";
+import { commandeRoutes } from "./modules/commande";
+import facturationRoutes from "./modules/facturation";
 // Import des routes des modules
-import { socleRoutes } from './modules/socle'
+import { socleRoutes } from "./modules/socle";
 
 const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/connexion' },
-  
-  { 
-    path: '/connexion', 
-    name: 'connexion', 
+  { path: "/", redirect: "/connexion" },
+
+  {
+    path: "/connexion",
+    name: "connexion",
     component: Connexion,
-    meta: { public: true }
+    meta: { public: true },
   },
 
   // Routes des modules
   ...socleRoutes,
-  
-  // Route 404 par défaut
-  { 
-    path: '/:pathMatch(.*)*', 
-    name: 'introuvable', 
-    component: Introuvable
-  }
-]
+  ...commandeRoutes,
+  facturationRoutes as unknown as RouteRecordRaw,  // Route 404 par défaut
+  {
+    path: "/:pathMatch(.*)*",
+    name: "introuvable",
+    component: Introuvable,
+  },
+];
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
-})
+  routes,
+});
 
 router.beforeEach((to) => {
-  const auth = useAuthStore()
-  
-  if (to.meta.public) return true
-  
-  if (!auth.estConnecte) {
-    return { name: 'connexion', query: { redirect: to.fullPath } }
-  }
-  
-  if (to.meta.roles && !(to.meta.roles as string[]).includes(auth.role as string)) {
-    return { name: 'introuvable' }
-  }
-  
-  return true
-})
+  const auth = useAuthStore();
 
-export default router
+  if (to.meta.public) return true;
+
+  if (!auth.estConnecte) {
+    return { name: "connexion", query: { redirect: to.fullPath } };
+  }
+
+  if (
+    to.meta.roles &&
+    !(to.meta.roles as string[]).includes(auth.role as string)
+  ) {
+    return { name: "introuvable" };
+  }
+
+  return true;
+});
+
+export default router;

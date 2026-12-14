@@ -7,6 +7,7 @@ const pages = import.meta.glob('../../views/facturation/*.vue');
 export default {
   path: '/facturation',
   component: { render: () => h(RouterView) },
+  meta: { roles: ['DG', 'FINANCE'] },
   children: [
     {
       path: '',
@@ -19,12 +20,6 @@ export default {
       component: pages['../../views/facturation/FactureFormulaire.vue']
     },
     {
-      path: ':id',
-      name: 'FactureDetail',
-      component: pages['../../views/facturation/FactureDetail.vue'],
-      props: true
-    },
-    {
       path: 'notifications',
       name: 'NotificationsListe',
       component: pages['../../views/facturation/NotificationsListe.vue']
@@ -33,6 +28,13 @@ export default {
       path: 'audit',
       name: 'AuditListe',
       component: pages['../../views/facturation/AuditListe.vue']
+    },
+    {
+      // En dernier, et seulement des chiffres (comme dans commande.ts)
+      path: ':id(\\d+)',
+      name: 'FactureDetail',
+      component: pages['../../views/facturation/FactureDetail.vue'],
+      props: true
     }
   ]
-};
+}
