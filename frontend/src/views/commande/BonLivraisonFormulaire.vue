@@ -9,6 +9,7 @@ const reference = ref('')
 const dateLivraison = ref(new Date().toISOString().slice(0, 10))
 const quantites = ref<Record<number, string>>({})
 const message = ref<string | null>(null)
+const enCours = ref(false)
 
 onMounted(() => store.charger())
 
@@ -20,8 +21,13 @@ const lignesOuvertes = computed(() =>
   (store.bonCourant?.lignes ?? []).filter((l) => l.statut_ligne === 'OUVERTE'),
 )
 
+const auMoinsUneQuantite = computed(() =>
+  Object.values(quantites.value).some((q) => q !== '' && q != null),
+)
+
 async function choisirCommande() {
   message.value = null
+  store.erreur = null
   quantites.value = {}
   if (idBc.value) {
     await store.chargerDetail(idBc.value)
@@ -29,27 +35,33 @@ async function choisirCommande() {
 }
 
 async function soumettre() {
+  if (enCours.value || !idBc.value) return
   message.value = null
-  if (!idBc.value) return
+  store.erreur = null
+  enCours.value = true
 
-  const lignes = lignesOuvertes.value
-    .filter((l) => (quantites.value[l.id_bc_ligne] ?? '') !== '')
-    .map((l) => ({
-      id_bc_ligne: l.id_bc_ligne,
-      quantite_annoncee: quantites.value[l.id_bc_ligne] ?? '0',
-    }))
+  try {
+    const lignes = lignesOuvertes.value
+      .filter((l) => (quantites.value[l.id_bc_ligne] ?? '') !== '')
+      .map((l) => ({
+        id_bc_ligne: l.id_bc_ligne,
+        quantite_annoncee: String(quantites.value[l.id_bc_ligne] ?? '0'),
+      }))
 
-  const id = await store.creerLivraison({
-    id_bc: idBc.value,
-    reference_fournisseur: reference.value,
-    date_livraison: dateLivraison.value,
-    lignes,
-  })
+    const id = await store.creerLivraison({
+      id_bc: idBc.value,
+      reference_fournisseur: reference.value,
+      date_livraison: dateLivraison.value,
+      lignes,
+    })
 
-  if (id !== null) {
-    message.value = `Bon de livraison n° ${id} enregistré.`
-    reference.value = ''
-    quantites.value = {}
+    if (id !== null) {
+      message.value = `Bon de livraison n° ${id} enregistré.`
+      reference.value = ''
+      quantites.value = {}
+    }
+  } finally {
+    enCours.value = false
   }
 }
 </script>
@@ -111,10 +123,10 @@ async function soumettre() {
 
       <button
         class="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
-        :disabled="!reference || lignesOuvertes.length === 0"
+        :disabled="enCours || !reference || lignesOuvertes.length === 0 || !auMoinsUneQuantite"
         @click="soumettre"
       >
-        Enregistrer le BL
+        {{ enCours ? 'Enregistrement…' : 'Enregistrer le BL' }}
       </button>
     </template>
 
