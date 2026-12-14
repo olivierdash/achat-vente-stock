@@ -4,7 +4,7 @@
       <router-link :to="{ name: 'FacturesListe' }" class="retour-txt">← Retour au journal</router-link>
     </div>
 
-    <div v-if="erreurChargement" class="alerte-bancale">
+    <div v-if="erreurChargement" class="alerte-bancale" role="alert">
       ⚠️ {{ erreurChargement }}
     </div>
 
@@ -38,6 +38,10 @@
 
           <div class="section-lignes" v-if="form.id_bc">
             <h5 class="titre-section-lignes">📦 Lignes de rapprochement liées aux réceptions</h5>
+            <p v-if="chargementReceptions">Chargement des lignes de réception...</p>
+            <p v-else-if="receptionsChargees && receptionsFacturables.length === 0">
+              Aucune ligne de réception facturable pour ce bon de commande.
+            </p>
             <div class="conteneur-tableau">
               <table class="table-saisie-lignes">
                 <thead>
@@ -70,7 +74,7 @@
               </table>
             </div>
 
-            <button type="button" class="bouton-ajouter-ligne" @click="ajouterLigne">
+            <button type="button" class="bouton-ajouter-ligne" @click="ajouterLigne" :disabled="receptionsFacturables.length === 0">
               Ajouter une ligne de facture
             </button>
           </div>
@@ -93,7 +97,6 @@ import { useRouter } from 'vue-router';
 import { factureApi } from '@/api/facturation';
 import { useFacturationStore } from '@/stores/facturation';
 import LigneRapprochement from '@/components/facturation/LigneRapprochement.vue';
-import donneesDemo from '@/mocks/facturation.json';
 
 const store = useFacturationStore();
 const router = useRouter();
@@ -101,12 +104,20 @@ const enCours = ref(false);
 
 const bcsOuverts = ref([]);
 const receptionsFacturables = ref([]);
+const receptionsChargees = ref(false);
+const chargementReceptions = ref(false);
 const erreurChargement = ref('');
+
+const aujourdHui = new Date();
+const dateLocale = new Date(aujourdHui.getTime() - aujourdHui.getTimezoneOffset() * 60000)
+  .toISOString()
+  .slice(0, 10);
+let requeteReceptions = 0;
 
 const form = ref({
   id_bc: '',
   reference_fournisseur: '',
-  date_facture: new Date().toISOString().substring(0, 10),
+  date_facture: dateLocale,
   lignes: []
 });
 
@@ -118,33 +129,41 @@ const totalFacture = computed(() => {
 onMounted(async () => {
   try {
     const response = await factureApi.bonsCommande();
-    bcsOuverts.value = Array.isArray(response.data.data) ? response.data.data : [];
-    if (bcsOuverts.value.length === 0) {
-      bcsOuverts.value = donneesDemo.bons_commande;
-      erreurChargement.value = 'Aucun bon de commande ouvert renvoyé par l’API. Données de démonstration affichées.';
+    if (!Array.isArray(response.data?.data)) {
+      throw new Error('Format inattendu lors du chargement des bons de commande.');
     }
-  } catch {
-    bcsOuverts.value = donneesDemo.bons_commande;
-    erreurChargement.value = 'API indisponible. Bons de commande de démonstration affichés.';
+    bcsOuverts.value = response.data.data;
+  } catch (err) {
+    bcsOuverts.value = [];
+    erreurChargement.value = err?.response?.data?.erreur?.message || err?.message || "Impossible de récupérer les bons de commande ouverts depuis le serveur.";
   }
 });
 
 const chargerReceptions = async () => {
+  const numeroRequete = ++requeteReceptions;
   form.value.lignes = [];
+  receptionsFacturables.value = [];
+  receptionsChargees.value = false;
+  chargementReceptions.value = false;
+  erreurChargement.value = '';
   if (!form.value.id_bc) return;
 
+  chargementReceptions.value = true;
   try {
     const response = await factureApi.receptions(form.value.id_bc);
-    receptionsFacturables.value = Array.isArray(response.data.data) ? response.data.data : [];
-    if (receptionsFacturables.value.length === 0) {
-      receptionsFacturables.value = donneesDemo.receptions;
-      erreurChargement.value = 'Aucune réception facturable renvoyée par l’API. Données de démonstration affichées.';
+    if (!Array.isArray(response.data?.data)) {
+      throw new Error('Format inattendu lors du chargement des lignes de réception.');
     }
-  } catch {
-    receptionsFacturables.value = donneesDemo.receptions;
-    erreurChargement.value = 'API indisponible. Lignes de réception de démonstration affichées.';
+    if (numeroRequete !== requeteReceptions) return;
+    receptionsFacturables.value = response.data.data;
+    receptionsChargees.value = true;
+    if (receptionsFacturables.value.length > 0) ajouterLigne();
+  } catch (err) {
+    if (numeroRequete !== requeteReceptions) return;
+    erreurChargement.value = err?.response?.data?.erreur?.message || err?.message || "Impossible de charger les lignes de réception liées depuis le serveur.";
+  } finally {
+    if (numeroRequete === requeteReceptions) chargementReceptions.value = false;
   }
-  ajouterLigne();
 };
 
 const ajouterLigne = () => {
@@ -169,13 +188,14 @@ const receptionsDisponiblesPourLigne = (index) => {
 };
 
 const soumettreFormulaire = async () => {
+  erreurChargement.value = '';
   enCours.value = true;
   try {
     await store.creerFacture(form.value);
     alert("Facture traitée. Le rapprochement a été exécuté sur le serveur.");
     router.push({ name: 'FacturesListe' });
   } catch (err) {
-    alert(err.message);
+    alert(err?.message || "Impossible d'enregistrer la facture.");
   } finally {
     enCours.value = false;
   }
@@ -208,7 +228,7 @@ const annulerSaisie = () => {
 .font-mono { font-family: monospace; }
 .total-valeur { font-size: 16px; color: #0d6efd; }
 .bouton-ajouter-ligne { background: transparent; border: 1px solid #0d6efd; color: #0d6efd; padding: 6px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 12px; margin-top: 10px; }
-.pied-formulaire-actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #eee; pt-3: 15px; margin-top: 25px; padding-top: 15px; }
+.pied-formulaire-actions { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #eee; margin-top: 25px; padding-top: 15px; }
 .bouton-abandonner { background: #fff; border: 1px solid #ccc; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
 .bouton-soumettre { background: #198754; color: #fff; border: none; padding: 8px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(25,135,84,0.3); }
 .bouton-soumettre:disabled { opacity: 0.6; cursor: not-allowed; }
