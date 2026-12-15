@@ -12,6 +12,7 @@ services:
       mysql_port: "3306"
       mysql_host: mysql
       mysql_db: avs
+      JWT_SECRET: "7e2f4a861990b212f4d9f970e0761f1d56155896baaaf9f30c38ad37d18b11fc"
     volumes:
       - type: bind
         source: ${USERPROFILE}\.ssh

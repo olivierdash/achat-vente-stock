@@ -18,58 +18,44 @@
           <button v-if="!notif.est_lu" @click="marquerLue(notif.id_notification)" class="btn-lu-rond">Marquer lue</button>
         </div>
       </div>
-      <div v-if="alertes.length === 0" class="bloc-vide">Aucune notification archivée pour votre compte.</div>
+      <div v-if="erreur" class="bloc-vide">⚠️ {{ erreur }}</div>
+      <div v-else-if="alertes.length === 0" class="bloc-vide">Aucune notification archivée pour votre compte.</div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import axios from 'axios';
+import { factureApi } from '@/api/facturation';
 
 const alertes = ref([]);
-
-const donneesLocalesDemo = [
-  { id_notification: 1, message: "Facture #1 bloquée : Écart de quantité de sucre détecté.", est_lu: 0 },
-  { id_notification: 2, message: "Alerte Échéance : Retard sur le lot de béton #105.", est_lu: 0 }
-];
+const erreur = ref('');
 
 const charger = async () => {
+  erreur.value = '';
   try {
-    const res = await axios.get('/api/v1/notifications');
-    alertes.value = res.data.data;
-  } catch {
-    if (!localStorage.getItem('alertes_demo')) {
-      localStorage.setItem('alertes_demo', JSON.stringify(donneesLocalesDemo));
-    }
-    alertes.value = JSON.parse(localStorage.getItem('alertes_demo'));
+    alertes.value = await factureApi.listerNotifications();
+  } catch (err) {
+    alertes.value = [];
+    erreur.value = err?.message || 'Impossible de charger les notifications.';
   }
 };
 
 const marquerLue = async (id) => {
-  try { 
-    await axios.post(`/api/v1/notifications/${id}/lue`); 
+  try {
+    await factureApi.marquerNotificationLue(id);
     await charger();
-  } catch {
-    const jsonStr = localStorage.getItem('alertes_demo');
-    const liste = jsonStr ? JSON.parse(jsonStr) : [];
-    const cible = liste.find(n => n.id_notification === id);
-    if (cible) cible.est_lu = 1;
-    localStorage.setItem('alertes_demo', JSON.stringify(liste));
-    alertes.value = liste;
+  } catch (err) {
+    erreur.value = err?.message || 'Impossible de marquer la notification comme lue.';
   }
 };
 
 const toutLire = async () => {
-  try { 
-    await axios.post('/api/v1/notifications/tout-lire'); 
+  try {
+    await factureApi.marquerToutLu();
     await charger();
-  } catch {
-    const jsonStr = localStorage.getItem('alertes_demo');
-    const liste = jsonStr ? JSON.parse(jsonStr) : [];
-    liste.forEach(n => n.est_lu = 1);
-    localStorage.setItem('alertes_demo', JSON.stringify(liste));
-    alertes.value = liste;
+  } catch (err) {
+    erreur.value = err?.message || 'Impossible de tout marquer comme lu.';
   }
 };
 

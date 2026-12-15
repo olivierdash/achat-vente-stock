@@ -11,6 +11,8 @@
       </div>
     </div>
 
+    <div v-if="erreur" class="panneau-filtres">⚠️ {{ erreur }}</div>
+
     <div class="panneau-tableau">
       <table class="table-audit">
         <thead>
@@ -43,21 +45,19 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import axios from 'axios';
+import { factureApi } from '@/api/facturation';
 
 const logs = ref([]);
+const erreur = ref('');
 const filtres = ref({ type_cible: '', id_cible: '' });
 
 const chargerLogs = async () => {
+  erreur.value = '';
   try {
-    const res = await axios.get('/api/v1/audit', { params: filtres.value });
-    logs.value = res.data.data;
-  } catch {
-    // Jeu de démo si non connecté en DG ou API éteinte
-    logs.value = [
-      { id_audit_log: 1, date_action: "2026-12-09 20:44:55", utilisateur_nom: "Toky Achat", action: "SAISIE", type_cible: "FACTURE", id_cible: 1, details: '{"reference_fournisseur":"FAC-A-ANNULER"}' },
-      { id_audit_log: 2, date_action: "2026-12-09 21:10:12", utilisateur_nom: "Mino Stock", action: "PAIEMENT", type_cible: "FACTURE", id_cible: 1, details: '{"montant":"6000000.00"}' }
-    ];
+    logs.value = await factureApi.listerLogsAudit(filtres.value);
+  } catch (err) {
+    logs.value = [];
+    erreur.value = err?.message || "Impossible de charger le journal d'audit (réservé au DG).";
   }
 };
 

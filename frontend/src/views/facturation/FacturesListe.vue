@@ -9,10 +9,6 @@
           <ListeNotifications />
         </div>
         
-        <label class="interrupteur-demo">
-          <input v-model="store.modeDemo" type="checkbox" @change="appliquerFiltres" />
-          Mode démo
-        </label>
         <router-link :to="{ name: 'FactureFormulaire' }" class="bouton-principal">
           Saisir une Facture
         </router-link>

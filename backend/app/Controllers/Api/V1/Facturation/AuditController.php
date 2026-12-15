@@ -3,8 +3,8 @@
 namespace App\Controllers\Api\V1\Facturation;
 
 use App\Controllers\Api\V1\BaseApiController;
+use App\Domain\Socle\AuthService;
 use Config\Database;
-use DomainException;
 
 class AuditController extends BaseApiController
 {
@@ -13,38 +13,39 @@ class AuditController extends BaseApiController
      */
     public function index()
     {
-        $idUtilisateur = $this->request->getStage('user_id') ?? 1;
-        
-        // Sécurité : Vérification stricte du rôle DG imposé par l'architecture
-        $db = Database::connect();
-        $utilisateur = $db->table('utilisateur u')
-            ->select('r.libelle')
-            ->join('roles r', 'r.id_role = u.id_role')
-            ->where('u.id_utilisateur', $idUtilisateur)
-            ->get()
-            ->getRowArray();
-
-        if (!$utilisateur || $utilisateur['libelle'] !== 'DG') {
-            return $this->respond(['ok' => false, 'erreur' => ['code' => 'FORBIDDEN', 'message' => 'L\'accès aux journaux d\'audit est strictement réservé au Directeur Général (DG).']], 403);
+        $utilisateur = (new AuthService())->utilisateurCourant();
+        if ($utilisateur === null || ($utilisateur['role'] ?? null) !== 'DG') {
+            return $this->erreur(
+                'FORBIDDEN',
+                'L’accès aux journaux d’audit est réservé au Directeur Général.',
+                403
+            );
         }
 
-        // Lecture des filtres
+        $db = Database::connect();
         $typeCible = $this->request->getGet('type_cible');
         $idCible   = $this->request->getGet('id_cible');
 
+        if ($idCible !== null && $idCible !== '' && !ctype_digit((string) $idCible)) {
+            return $this->erreur(
+                'FILTRE_INVALIDE',
+                'L’identifiant de la cible doit être un entier positif.'
+            );
+        }
+
         $builder = $db->table('audit_log a')
-            ->select('a.*, u.nom as utilisateur_nom')
-            ->join('utilisateur u', 'u.id_utilisateur = a.id_utilisateur');
+            ->select('a.id_audit AS id_audit_log, a.*, u.nom AS utilisateur_nom')
+            ->join('utilisateur u', 'u.id_utilisateur = a.id_utilisateur', 'left');
 
         if (!empty($typeCible)) {
             $builder->where('a.type_cible', $typeCible);
         }
-        if (!empty($idCible)) {
+        if ($idCible !== null && $idCible !== '') {
             $builder->where('a.id_cible', (int)$idCible);
         }
 
-        $logs = $builder->orderBy('a.id_audit_log', 'DESC')->get()->getResultArray();
+        $logs = $builder->orderBy('a.id_audit', 'DESC')->get()->getResultArray();
 
-        return $this->respond(['ok' => true, 'data' => $logs]);
+        return $this->ok($logs);
     }
 }
