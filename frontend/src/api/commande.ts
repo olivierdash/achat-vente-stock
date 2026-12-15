@@ -31,6 +31,7 @@ export interface BonCommande {
 export type StatutRetour = 'PROPOSE' | 'ACCEPTE' | 'CLOTURE' | 'REFUSE'
 export type MotifRetour = 'SURPLUS' | 'QUALITE' | 'AUTRE'
 export type DecisionRetard = 'RELANCER' | 'A_NOS_FRAIS' | 'GARDER' | 'REBUT'
+export type DecisionReliquat = 'RELANCER' | 'ANNULER_RESTE' | 'COMMANDER_AILLEURS'
 
 export interface BonRetour {
   id_retour: number
@@ -49,6 +50,26 @@ export interface BonRetour {
   commentaire: string | null
   en_retard: boolean
   surplus?: { statut: string; id_demande_achat: number; reference_demande: string } | null
+}
+
+export interface Reliquat {
+  id_bc_ligne: number
+  id_bc: number
+  reference_bc: string
+  produit_nom: string
+  unite: string
+  fournisseur_nom: string
+  quantite_commandee: string
+  quantite_acceptee_cumulee: string
+  reliquat: string
+  prix_unitaire: string
+  budget_a_liberer: string
+  date_promise: string
+  en_retard: boolean
+  partiel: boolean
+  nb_relances: number
+  max_relances: number
+  relances_restantes: number
 }
 
 export interface LivraisonPayload {
@@ -164,6 +185,22 @@ export const commandeApi = {
     nouvelleDate: string | null,
   ): Promise<unknown> =>
     http.post(`/bons-retour/${id}/decider`, {
+      decision,
+      commentaire,
+      nouvelle_date: nouvelleDate,
+    }),
+
+  // Reliquats
+  listerReliquats: (enRetard = false): Promise<Reliquat[]> =>
+    http.get('/reliquats', { params: enRetard ? { en_retard: 1 } : {} }) as Promise<Reliquat[]>,
+
+  deciderReliquat: (
+    idBcLigne: number,
+    decision: DecisionReliquat,
+    commentaire: string | null,
+    nouvelleDate: string | null,
+  ): Promise<unknown> =>
+    http.post(`/reliquats/${idBcLigne}/decision`, {
       decision,
       commentaire,
       nouvelle_date: nouvelleDate,

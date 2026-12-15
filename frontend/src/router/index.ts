@@ -6,6 +6,7 @@ import Introuvable from '@/views/socle/Introuvable.vue'
 // Import des routes des modules
 import { socleRoutes } from './modules/socle'
 import { commandeRoutes } from './modules/commande'
+import facturationRoutes from './modules/facturation'
 import stockRoutes, { quarantaineRoute, reclamationsRoute } from './modules/stock'
 
 const routes: RouteRecordRaw[] = [
