@@ -27,11 +27,13 @@ export default {
 export const quarantaineRoute = {
   path: '/quarantaine',
   name: 'QuarantaineListe',
-  component: QuarantaineListe
+  component: QuarantaineListe,
+  meta: { roles: ['MAGASINIER', 'DG'] }
 }
 
 export const reclamationsRoute = {
   path: '/reclamations',
   name: 'ReclamationsListe',
-  component: ReclamationsListe
+  component: ReclamationsListe,
+  meta: { roles: ['ACHAT', 'DG', 'FINANCE', 'MAGASINIER'] }
 }
