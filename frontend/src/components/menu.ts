@@ -52,6 +52,26 @@ export const menu: GroupeMenu[] = [
     ],
   },
   {
+    titre: "Stock",
+    items: [
+      {
+        libelle: "Stock",
+        to: "/stock",
+        roles: ["ACHAT", "DG", "MAGASINIER"],
+      },
+      {
+        libelle: "Quarantaine",
+        to: "/quarantaine",
+        roles: ["MAGASINIER", "DG"],
+      },
+      {
+        libelle: "Réclamations",
+        to: "/reclamations",
+        roles: ["ACHAT", "DG", "FINANCE", "MAGASINIER"],
+      },
+    ],
+  },
+  {
     titre: "Facturation",
     items: [
       // À adapter : tes routes facturation n'ont pas encore de rôles
