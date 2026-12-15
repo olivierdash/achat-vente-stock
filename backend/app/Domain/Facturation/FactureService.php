@@ -4,6 +4,8 @@ namespace App\Domain\Facturation;
 
 use App\Models\Facturation\FactureLigneModel;
 use App\Models\Facturation\FactureModel;
+use App\Domain\Socle\AuditService;
+use App\Domain\Socle\NotificationService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Config\Database;
 use DateTimeImmutable;
@@ -15,11 +17,15 @@ class FactureService
 {
     protected FactureModel $factureModel;
     protected FactureLigneModel $factureLigneModel;
+    protected AuditService $auditService;
+    protected NotificationService $notificationService;
 
     public function __construct()
     {
         $this->factureModel = model(FactureModel::class);
         $this->factureLigneModel = model(FactureLigneModel::class);
+        $this->auditService = new AuditService();
+        $this->notificationService = new NotificationService();
     }
 
     public function saisir(int $idBc, string $refFournisseur, string $dateFacture, array $lignes, int $idUtilisateur): int
@@ -90,6 +96,11 @@ class FactureService
             $idFacture = (int) $idFacture;
             $this->factureLigneModel->insererLignes($idFacture, $lignes);
             $this->rapprocherFacture($idFacture);
+            $facture = $this->factureModel->find($idFacture);
+            $this->auditService->log($idUtilisateur, 'FACTURE_SAISIE', 'FACTURE', $idFacture, [
+                'reference_fournisseur' => $refFournisseur,
+                'statut' => $facture['statut'] ?? FactureModel::SAISIE,
+            ]);
 
             if (!$db->transStatus()) {
                 throw new RuntimeException("L'enregistrement de la facture a échoué.");
@@ -191,6 +202,11 @@ class FactureService
                 throw new RuntimeException("L'annulation de la facture n'a pas pu être enregistrée.");
             }
 
+            $this->auditService->log($idUtilisateur, 'FACTURE_ANNULEE', 'FACTURE', $idFacture);
+            if (!$db->transStatus()) {
+                throw new RuntimeException("L’audit de l’annulation de la facture n’a pas pu être enregistré.");
+            }
+
             $db->transCommit();
         } catch (Throwable $exception) {
             $db->transRollback();
@@ -200,33 +216,8 @@ class FactureService
 
     private function notifierRoleAchat(int $idFacture, string $motif): void
     {
-        $db = Database::connect();
-        $destinataires = $db->table('utilisateur u')
-            ->select('u.id_utilisateur')
-            ->join('roles r', 'r.id_role = u.id_role')
-            ->where('r.libelle', 'ACHAT')
-            ->get()
-            ->getResultArray();
-
-        if ($destinataires === []) {
-            throw new RuntimeException('Aucun utilisateur du rôle ACHAT ne peut recevoir l’alerte de blocage.');
-        }
-
         $message = mb_substr("Facture #{$idFacture} bloquée : {$motif}", 0, 255);
-        $notifications = array_map(
-            static fn (array $destinataire): array => [
-                'id_destinataire' => (int) $destinataire['id_utilisateur'],
-                'type'            => 'INFO',
-                'message'         => $message,
-                'type_cible'      => 'FACTURE',
-                'id_cible'        => $idFacture,
-            ],
-            $destinataires
-        );
-
-        if ($db->table('notification')->insertBatch($notifications) === false) {
-            throw new RuntimeException('L’alerte au rôle ACHAT n’a pas pu être enregistrée.');
-        }
+        $this->notificationService->notifierRole('ACHAT', 'INFO', $message, 'FACTURE', $idFacture);
     }
 
 }

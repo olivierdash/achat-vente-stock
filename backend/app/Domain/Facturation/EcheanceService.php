@@ -2,180 +2,158 @@
 
 namespace App\Domain\Facturation;
 
+use App\Domain\Socle\AuditService;
+use App\Domain\Socle\NotificationService;
+use App\Domain\Socle\Surveillable;
+use App\Models\Facturation\ExecutionTacheModel;
+use Config\Achat;
 use Config\Database;
 use DateTimeImmutable;
 use DateTimeZone;
+use RuntimeException;
 use Throwable;
 
 class EcheanceService
 {
     /**
-     * ÉTAPE 1 : Parcourir les classes de Config\Achat::SURVEILLANTS
+     * @return array{nb_rappels:int, nb_escalades:int, nb_erreurs:int}
      */
     public function verifierTout(): array
     {
         $db = Database::connect();
-        $pfx = $db->DBPrefix;
-        
-        $compteurs = [
-            'nb_rappels'   => 0,
-            'nb_escalades' => 0,
-            'nb_erreurs'   => 0
-        ];
+        $executionModel = new ExecutionTacheModel();
+        $idExecution = $executionModel->demarrer();
+        $compteurs = ['nb_rappels' => 0, 'nb_escalades' => 0, 'nb_erreurs' => 0];
 
-        // Enregistrement de l'exécution (table execution_tache)
-        $db->table('execution_tache')->insert([
-            'date_debut'   => date('Y-m-d H:i:s'),
-            'statut'       => 'EN_COURS',
-            'nb_rappels'   => 0,
-            'nb_escalades' => 0,
-            'nb_erreurs'   => 0
-        ]);
-        $idExecution = $db->insertID();
-
-        // CONFORMITÉ CONTEXTE : Lecture de la configuration officielle imposée
-        $surveillants = [];
-        if (class_exists('Config\Achat') && isset(\Config\Achat::$SURVEILLANTS)) {
-            $surveillants = \Config\Achat::$SURVEILLANTS;
-        } else {
-            // Repli de secours pour les tests unitaires isolés
-            $surveillants = [
-                'App\Domain\Demande\SuiviValidation',
-                'App\Domain\Commande\SuiviReliquat',
-                'App\Domain\Commande\SuiviRetour',
-                'App\Domain\Stock\SuiviQuarantaine'
-            ];
-        }
-
-        foreach ($surveillants as $classe) {
-            if (!class_exists($classe)) {
-                continue; // Ignore sagement si la branche du collègue n'est pas fusionnée
+        foreach (Achat::SURVEILLANTS as $classe) {
+            if (!class_exists($classe) || !is_subclass_of($classe, Surveillable::class)) {
+                continue;
             }
 
             try {
-                $instanceSurveillante = new $classe();
-                $elements = $instanceSurveillante->listerElementsASurveiller();
-
-                foreach ($elements as $element) {
-                    // RÈGLE CRITIQUE : Une transaction fermée par élément, une erreur n'arrête pas les autres
+                $source = new $classe();
+                foreach ($source->elementsASurveiller() as $element) {
                     $db->transBegin();
 
                     try {
-                        // CORRECTION NOM : Appel du bon nom de méthode normé
-                        $resultatAction = $this->traiterEcheance($element, $instanceSurveillante);
-                        
-                        if ($resultatAction === 'RAPPEL') {
-                            $compteurs['nb_rappels']++;
-                        } elseif ($resultatAction === 'ESCALADE') {
-                            $compteurs['nb_escalades']++;
+                        $actions = $this->traiterEcheance($element, $source);
+                        if (!$db->transStatus()) {
+                            throw new RuntimeException('Le traitement de l’échéance a échoué.');
                         }
-
                         $db->transCommit();
-                    } catch (Throwable $e) {
+
+                        $compteurs['nb_rappels'] += (int) $actions['rappel'];
+                        $compteurs['nb_escalades'] += (int) $actions['escalade'];
+                    } catch (Throwable $exception) {
                         $db->transRollback();
                         $compteurs['nb_erreurs']++;
+                        error_log('Échéance: ' . $exception->getMessage());
                     }
                 }
-            } catch (Throwable $e) {
+            } catch (Throwable $exception) {
                 $compteurs['nb_erreurs']++;
+                error_log('Surveillant ' . $classe . ': ' . $exception->getMessage());
             }
         }
 
-        // Clôture finale de la tâche de fond
-        $db->table('execution_tache')->where('id_execution_tache', $idExecution)->update([
-            'date_fin'     => date('Y-m-d H:i:s'),
-            'statut'       => 'TERMINE',
-            'nb_rappels'   => $compteurs['nb_rappels'],
-            'nb_escalades' => $compteurs['nb_escalades'],
-            'nb_erreurs'   => $compteurs['nb_erreurs']
-        ]);
+        if (!$executionModel->terminer(
+            $idExecution,
+            $compteurs['nb_rappels'],
+            $compteurs['nb_escalades'],
+            $compteurs['nb_erreurs']
+        )) {
+            throw new RuntimeException('Le résultat de la tâche d’échéance n’a pas pu être enregistré.');
+        }
 
         return $compteurs;
     }
 
     /**
-     * ÉTAPE 2 : Méthode d'analyse unitaire d'un élément (Section 4 du document métier)
-     * CORRECTION NOM : Renommée en traiterEcheance pour correspondre aux attentes du fichier de test
+     * @param array<string, mixed> $element
+     * @return array{rappel:bool, escalade:bool}
      */
-    public function traiterEcheance(array $element, $source): string
+    public function traiterEcheance(array $element, Surveillable $source): array
     {
-        $db = Database::connect();
-        $pfx = $db->DBPrefix;
-        
-        $tz = new DateTimeZone('Indian/Antananarivo');
-        $maintenant = new DateTimeImmutable('now', $tz);
-        
-        $dateDebut  = new DateTimeImmutable($element['date_debut'], $tz);
-        $dateLimite = new DateTimeImmutable($element['date_limite'], $tz);
-        
-        // RÈGLE MINUIT : Limite sans heure dépassée à minuit le lendemain (longueur chaîne = 10)
-        if (strlen($element['date_limite']) === 10) {
+        foreach (['id', 'date_debut', 'date_limite', 'destinataires_rappel', 'cible_escalade', 'libelle'] as $champ) {
+            if (!array_key_exists($champ, $element)) {
+                throw new RuntimeException("Élément surveillé incomplet : champ {$champ} absent.");
+            }
+        }
+        if (!is_array($element['destinataires_rappel'])) {
+            throw new RuntimeException('La liste des destinataires du rappel est invalide.');
+        }
+
+        $fuseau = new DateTimeZone('Indian/Antananarivo');
+        $maintenant = new DateTimeImmutable('now', $fuseau);
+        $dateDebut = new DateTimeImmutable((string) $element['date_debut'], $fuseau);
+        $dateLimiteBrute = (string) $element['date_limite'];
+        $dateLimite = new DateTimeImmutable($dateLimiteBrute, $fuseau);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $dateLimiteBrute) === 1) {
             $dateLimite = $dateLimite->modify('+1 day')->setTime(0, 0, 0);
         }
 
-        $estDepasse = ($maintenant > $dateLimite);
+        $id = (int) $element['id'];
+        $libelle = trim((string) $element['libelle']);
 
-        // 1. Escalade si le délai est dépassé et si marquerEscalade renvoie vrai
-        if ($estDepasse) {
-            if ($source->marquerEscalade($element['id'])) {
-                
-                $db->table('notification')->insert([
-                    'id_destinataire' => (int)$element['id_escalade'],
-                    'type'            => 'ESCALADE',
-                    'message'         => "ESCALADE AUTOMATIQUE : Le dossier #{$element['id']} a dépassé sa date limite d'exécution.",
-                    'type_cible'      => $element['type_piece'],
-                    'id_cible'        => (int)$element['id'],
-                    'est_lu'          => 0,
-                    'date_creation'   => date('Y-m-d H:i:s')
-                ]);
-
-                $db->table('audit_log')->insert([
-                    'id_utilisateur' => 1,
-                    'action'         => 'ESCALADE_AUTOMATIQUE',
-                    'type_cible'     => $element['type_piece'],
-                    'id_cible'       => (int)$element['id'],
-                    'details'        => json_encode(['message' => 'Délai dépassé, escalade transmise au manager.']),
-                    'date_action'    => date('Y-m-d H:i:s')
-                ]);
-
-                return 'ESCALADE';
+        if ($maintenant >= $dateLimite) {
+            $cibleEscalade = $element['cible_escalade'];
+            if ($cibleEscalade === null || (int) $cibleEscalade < 1) {
+                throw new RuntimeException("Aucune cible d’escalade n’est définie pour l’élément {$id}.");
             }
-            return 'RIEN';
+
+            if (!$source->marquerEscalade($id, (int) $cibleEscalade)) {
+                return ['rappel' => false, 'escalade' => false];
+            }
+
+            (new NotificationService())->notifier(
+                (int) $cibleEscalade,
+                'ESCALADE',
+                "Délai dépassé : {$libelle}",
+                (string) ($element['type_piece'] ?? 'ECHEANCE'),
+                $id
+            );
+            (new AuditService())->log(null, 'ESCALADE_AUTOMATIQUE', (string) ($element['type_piece'] ?? 'ECHEANCE'), $id, [
+                'message' => $libelle,
+                'id_destinataire' => (int) $cibleEscalade,
+            ]);
+
+            return ['rappel' => false, 'escalade' => true];
         }
 
-        // 2. Rappel à mi-délai si marquerRappel renvoie vrai
-        $timestampDebut  = $dateDebut->getTimestamp();
-        $timestampLimite = $dateLimite->getTimestamp();
-        
-        $dureeTotale = $timestampLimite - $timestampDebut;
-        $timestampMiDelai = $timestampDebut + (int)($dureeTotale / 2);
-
-        if ($maintenant->getTimestamp() >= $timestampMiDelai) {
-            if ($source->marquerRappel($element['id'])) {
-                
-                $db->table('notification')->insert([
-                    'id_destinataire' => (int)$element['id_destinataire'],
-                    'type'            => 'RAPPEL',
-                    'message'         => "⏳ RAPPEL AUTOMATIQUE : Vous avez dépassé la moitié du délai pour traiter le dossier #{$element['id']}.",
-                    'type_cible'      => $element['type_piece'],
-                    'id_cible'        => (int)$element['id'],
-                    'est_lu'          => 0,
-                    'date_creation'   => date('Y-m-d H:i:s')
-                ]);
-
-                $db->table('audit_log')->insert([
-                    'id_utilisateur' => 1,
-                    'action'         => 'RAPPEL_AUTOMATIQUE',
-                    'type_cible'     => $element['type_piece'],
-                    'id_cible'       => (int)$element['id'],
-                    'details'        => json_encode(['message' => 'Mi-délai atteint, rappel envoyé au destinataire.']),
-                    'date_action'    => date('Y-m-d H:i:s')
-                ]);
-
-                return 'RAPPEL';
-            }
+        $timestampMiDelai = $dateDebut->getTimestamp()
+            + (int) (($dateLimite->getTimestamp() - $dateDebut->getTimestamp()) / 2);
+        if ($maintenant->getTimestamp() < $timestampMiDelai) {
+            return ['rappel' => false, 'escalade' => false];
         }
 
-        return 'RIEN';
+        $destinataires = array_values(array_unique(array_filter(
+            array_map('intval', $element['destinataires_rappel']),
+            static fn (int $idDestinataire): bool => $idDestinataire > 0
+        )));
+        if ($destinataires === []) {
+            throw new RuntimeException("Aucun destinataire de rappel n’est défini pour l’élément {$id}.");
+        }
+
+        if (!$source->marquerRappel($id)) {
+            return ['rappel' => false, 'escalade' => false];
+        }
+
+        $notifications = new NotificationService();
+        foreach ($destinataires as $idDestinataire) {
+            $notifications->notifier(
+                $idDestinataire,
+                'RAPPEL',
+                "Rappel à mi-délai : {$libelle}",
+                (string) ($element['type_piece'] ?? 'ECHEANCE'),
+                $id
+            );
+        }
+        (new AuditService())->log(null, 'RAPPEL_AUTOMATIQUE', (string) ($element['type_piece'] ?? 'ECHEANCE'), $id, [
+            'message' => $libelle,
+            'destinataires' => $destinataires,
+        ]);
+
+        return ['rappel' => true, 'escalade' => false];
     }
 }
