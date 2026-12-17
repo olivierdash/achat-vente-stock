@@ -6,10 +6,13 @@ use CodeIgniter\Model;
 
 class ProduitModel extends Model
 {
-    protected $table         = 'produit';
-    protected $primaryKey    = 'id_produit';
-    protected $returnType    = 'array';
-    protected $allowedFields = [
+    protected $table            = 'produit';
+    protected $primaryKey       = 'id_produit';
+    protected $useAutoIncrement = true;
+    protected $returnType       = 'array';
+    protected $useSoftDeletes   = false;
+    protected $protectFields    = true;
+    protected $allowedFields    = [
         'code',
         'nom',
         'unite',
@@ -18,6 +21,7 @@ class ProduitModel extends Model
         'tolerance_pct',
         'perissable',
         'duree_max_quarantaine_jours',
-        'actif'
+        'actif',
     ];
+    protected $useTimestamps = false;
 }
