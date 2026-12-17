@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import Connexion from '@/views/socle/Connexion.vue'
 import Introuvable from '@/views/socle/Introuvable.vue'
+import { demandeRoutes } from './modules/demande'
 
 // Import des routes des modules
 import { socleRoutes } from './modules/socle'
@@ -21,6 +22,7 @@ const routes: RouteRecordRaw[] = [
 
   // Routes des modules
   ...socleRoutes,
+  ...demandeRoutes,
   ...commandeRoutes,
   stockRoutes,
   quarantaineRoute,
