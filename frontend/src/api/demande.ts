@@ -104,3 +104,34 @@ export function soumettreDemande(idDemande: number): Promise<DemandeAchat> {
     { method: 'POST' },
   )
 }
+
+export type DecisionValidation = 'VALIDEE' | 'REFUSEE'
+
+export interface DemandeAValider extends DemandeAchat {
+  demandeur: string | null
+}
+
+export interface DecisionValidationPayload {
+  id_utilisateur: number
+  decision: DecisionValidation
+  commentaire?: string | null
+}
+
+export function listerValidationsATraiter(idUtilisateur: number): Promise<DemandeAValider[]> {
+  return requete<DemandeAValider[]>(
+    `/validations/a-traiter?id_utilisateur=${encodeURIComponent(String(idUtilisateur))}`,
+  )
+}
+
+export function deciderValidation(
+  idDemande: number,
+  payload: DecisionValidationPayload,
+): Promise<DemandeAchat> {
+  return requete<DemandeAchat>(
+    `/validations/${encodeURIComponent(String(idDemande))}/decision`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  )
+}

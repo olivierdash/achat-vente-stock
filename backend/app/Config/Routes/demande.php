@@ -11,3 +11,8 @@ $routes->get('demandes-achat', 'Demande\DemandeAchatController::index');
 $routes->post('demandes-achat', 'Demande\DemandeAchatController::creer');
 $routes->get('demandes-achat/(:num)', 'Demande\DemandeAchatController::show/$1');
 $routes->post('demandes-achat/(:num)/soumettre', 'Demande\DemandeAchatController::soumettre/$1');
+$routes->post('demandes-achat/(:num)/valider', 'Demande\ValidationController::valider/$1');
+$routes->post('demandes-achat/(:num)/rejeter', 'Demande\ValidationController::rejeter/$1');
+
+$routes->get('validations/a-traiter', 'Demande\ValidationController::aTraiter');
+$routes->post('validations/(:num)/decision', 'Demande\ValidationController::decider/$1');
