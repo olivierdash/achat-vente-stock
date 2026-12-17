@@ -8,9 +8,10 @@ class MouvementStockModel extends Model
 {
     protected $table            = 'mouvement_stock';
     protected $primaryKey       = 'id_mouvement';
-    protected $returnType       = 'array';
     protected $useAutoIncrement = true;
-    protected $useTimestamps    = false;
+    protected $returnType       = 'array';
+    protected $useSoftDeletes   = false;
+    protected $protectFields    = true;
     protected $allowedFields    = [
         'id_produit',
         'compteur_source',
