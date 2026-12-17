@@ -5,7 +5,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const cibleApi = env.VITE_API_PROXY_TARGET || 'http://localhost:8080'
+  const cibleApi = env.VITE_API_PROXY_TARGET || 'http://app:80'
 
   return {
     plugins: [vue(), vueDevTools()],
