@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { menu } from './menu'
 
+const router = useRouter()
 const auth = useAuthStore()
 
 const menuVisible = computed(() =>
@@ -15,6 +17,11 @@ const menuVisible = computed(() =>
         }))
         .filter((groupe) => groupe.items.length > 0)
 )
+
+const deconnecter = () => {
+    auth.deconnecter()
+    router.push({ name: 'connexion' })
+}
 </script>
 
 <template>
@@ -29,6 +36,17 @@ const menuVisible = computed(() =>
                     {{ item.libelle }}
                 </RouterLink>
             </section>
+                        <section v-for="groupe in menuVisible" :key="groupe.titre" class="groupe">
+                <h3>{{ groupe.titre }}</h3>
+                <RouterLink v-for="item in groupe.items" :key="item.to" :to="item.to" exact-active-class="actif"
+                    class="lien">
+                    {{ item.libelle }}
+                </RouterLink>
+            </section>
+
+            <button type="button" class="btn-deconnexion" @click="deconnecter">
+                Se déconnecter
+            </button>
         </nav>
     </aside>
 </template>
@@ -74,5 +92,21 @@ const menuVisible = computed(() =>
 .lien.actif {
     background: #2563eb;
     color: white;
+}
+.btn-deconnexion {
+    display: block;
+    width: 100%;
+    margin-top: 1.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.9rem;
+    text-align: center;
+    cursor: pointer;
+    border: none;
+}
+.btn-deconnexion:hover {
+    background: #b91c1c;
 }
 </style>

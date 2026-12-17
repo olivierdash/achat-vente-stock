@@ -11,6 +11,21 @@ export interface GroupeMenu {
 
 export const menu: GroupeMenu[] = [
   {
+    titre: "Demandes",
+    items: [
+      {
+        libelle: "Demandes d'achat",
+        to: "/demandes-achat",
+        roles: ["EMPLOYE", "ACHAT", "DG", "FINANCE"],
+      },
+      {
+        libelle: "Mes validations",
+        to: "/validations/a-traiter",
+        roles: ["EMPLOYE", "ACHAT", "DG", "FINANCE"],
+      },
+    ],
+  },
+  {
     titre: "Administration",
     items: [
       { libelle: "Départements", to: "/departements", roles: ["DG"] },
