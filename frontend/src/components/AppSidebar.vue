@@ -36,14 +36,6 @@ const deconnecter = () => {
                     {{ item.libelle }}
                 </RouterLink>
             </section>
-                        <section v-for="groupe in menuVisible" :key="groupe.titre" class="groupe">
-                <h3>{{ groupe.titre }}</h3>
-                <RouterLink v-for="item in groupe.items" :key="item.to" :to="item.to" exact-active-class="actif"
-                    class="lien">
-                    {{ item.libelle }}
-                </RouterLink>
-            </section>
-
             <button type="button" class="btn-deconnexion" @click="deconnecter">
                 Se déconnecter
             </button>
