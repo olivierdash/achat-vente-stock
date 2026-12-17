@@ -11,35 +11,22 @@
     </p>
 
     <div class="bg-white shadow rounded-lg overflow-hidden">
-      <TableauDonnees
-        :colonnes="colonnes"
-        :lignes="parametres"
-        :chargement="chargement"
-        cle-ligne="cle"
-        vide-message="Aucun paramètre."
-      >
-        <template #cellule-valeur="{ ligne, valeur }">
-          <div class="cellule-valeur">
-            <code class="valeur">{{ valeur }}</code>
-            <button
-              v-if="estDG"
-              type="button"
-              class="btn-modifier"
-              @click="ouvrirModification(ligne as Parametre)"
-            >
-              Modifier
-            </button>
-          </div>
+      <TableauDonnees :colonnes="colonnes" :lignes="parametres" :chargement="chargement" cle-ligne="cle"
+        vide-message="Aucun paramètre.">
+        <template #cellule-valeur="{ valeur }">
+          <code class="valeur">{{ valeur }}</code>
+        </template>
+
+        <template #cellule-actions="{ ligne }">
+          <button v-if="estDG" type="button" class="btn-modifier" @click="ouvrirModification(ligne as Parametre)">
+            Modifier
+          </button>
         </template>
       </TableauDonnees>
     </div>
 
-    <ModifierParametreModal
-      v-if="parametreEnModification"
-      :parametre="parametreEnModification"
-      @fermer="parametreEnModification = null"
-      @modifie="surModification"
-    />
+    <ModifierParametreModal v-if="parametreEnModification" :parametre="parametreEnModification"
+      @fermer="parametreEnModification = null" @modifie="surModification" />
   </div>
 </template>
 
@@ -58,7 +45,8 @@ const estDG = computed(() => auth.role === 'DG')
 const colonnes = [
   { cle: 'cle', libelle: 'Paramètre', triable: true },
   { cle: 'description', libelle: 'Description' },
-  { cle: 'valeur', libelle: 'Valeur' }
+  { cle: 'valeur', libelle: 'Valeur' },
+  { cle: 'actions', libelle: 'Actions' }
 ]
 
 const parametres = ref<Parametre[]>([])
@@ -102,12 +90,14 @@ onMounted(() => charger())
   align-items: center;
   gap: 0.6rem;
 }
+
 .valeur {
   background: #f3f4f6;
   padding: 0.15rem 0.4rem;
   border-radius: 3px;
   font-size: 0.85rem;
 }
+
 .btn-modifier {
   padding: 0.15rem 0.55rem;
   font-size: 0.75rem;
@@ -117,5 +107,8 @@ onMounted(() => charger())
   border-radius: 4px;
   cursor: pointer;
 }
-.btn-modifier:hover { background: #eff6ff; }
+
+.btn-modifier:hover {
+  background: #eff6ff;
+}
 </style>
