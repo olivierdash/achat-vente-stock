@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   creerDemande,
   listerProduits,
@@ -33,6 +34,8 @@ const soumissionEnCours = ref(false)
 const erreur = ref('')
 const demandeCreee = ref<DemandeAchat | null>(null)
 
+const auth = useAuthStore()
+
 const demandeurSelectionne = computed<Utilisateur | null>(() => {
   const id = idDemandeur.value
 
@@ -47,11 +50,17 @@ const peutAjouterLigne = computed(() => lignes.value.length < produits.value.len
 
 onMounted(async () => {
   try {
-    utilisateurs.value = await listerUtilisateurs()
-    const premier = utilisateurs.value[0]
-
-    if (premier !== undefined) {
-      idDemandeur.value = premier.id_utilisateur
+    if (auth.role === 'DG') {
+      // DG : peut lister tous les utilisateurs pour créer pour autrui
+      utilisateurs.value = await listerUtilisateurs()
+      const premier = utilisateurs.value[0]
+      if (premier !== undefined) {
+        idDemandeur.value = premier.id_utilisateur
+      }
+    } else if (auth.utilisateur) {
+      // Non-DG : demandeur = utilisateur courant, pas de liste
+      utilisateurs.value = [auth.utilisateur as unknown as Utilisateur]
+      idDemandeur.value = auth.utilisateur.id_utilisateur
     }
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -326,7 +335,7 @@ function nomProduit(idProduit: number): string {
         <div class="grille">
           <label class="champ">
             <span>Demandeur</span>
-            <select v-model.number="idDemandeur" :disabled="envoi">
+            <select v-model.number="idDemandeur" :disabled="auth.role !== 'DG'">
               <option :value="null" disabled>Sélectionner un utilisateur…</option>
               <option
                 v-for="utilisateur in utilisateurs"
