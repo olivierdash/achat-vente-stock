@@ -8,8 +8,11 @@ use App\Domain\Socle\NumeroService;
 use App\Exceptions\RegleMetierException;
 use App\Models\Demande\DemandeAchatLigneModel;
 use App\Models\Demande\DemandeAchatModel;
+use App\Models\Demande\ProformaLigneModel;
+use App\Models\Demande\ProformaModel;
 use App\Models\Demande\StatutDemandeAchatModel;
 use App\Models\Socle\CategorieDepartementModel;
+use App\Models\Socle\FournisseurModel;
 use App\Models\Socle\ProduitModel;
 use App\Models\Socle\UtilisateurModel;
 use CodeIgniter\Database\BaseConnection;
@@ -35,6 +38,12 @@ class DemandeAchatService
 
     private CategorieDepartementModel $categoriesDepartements;
 
+    private FournisseurModel $fournisseurs;
+
+    private ProformaModel $proformas;
+
+    private ProformaLigneModel $proformaLignes;
+
     private NumeroService $numero;
 
     private BesoinService $besoin;
@@ -50,6 +59,9 @@ class DemandeAchatService
         ?UtilisateurModel $utilisateurs = null,
         ?ProduitModel $produits = null,
         ?CategorieDepartementModel $categoriesDepartements = null,
+        ?FournisseurModel $fournisseurs = null,
+        ?ProformaModel $proformas = null,
+        ?ProformaLigneModel $proformaLignes = null,
         ?NumeroService $numero = null,
         ?BesoinService $besoin = null,
         ?AuditService $audit = null,
@@ -61,6 +73,9 @@ class DemandeAchatService
         $this->utilisateurs           = $utilisateurs ?? new UtilisateurModel();
         $this->produits               = $produits ?? new ProduitModel();
         $this->categoriesDepartements = $categoriesDepartements ?? new CategorieDepartementModel();
+        $this->fournisseurs           = $fournisseurs ?? new FournisseurModel();
+        $this->proformas              = $proformas ?? new ProformaModel();
+        $this->proformaLignes         = $proformaLignes ?? new ProformaLigneModel();
         $this->numero                 = $numero ?? new NumeroService();
         $this->besoin                 = $besoin ?? new BesoinService();
         $this->audit                  = $audit ?? new AuditService();
@@ -394,6 +409,306 @@ class DemandeAchatService
     }
 
     /**
+     * Saisit le proforma d'un fournisseur pour une demande.
+     *
+     * Un fournisseur ne peut déposer qu'un proforma par demande, et un prix
+     * strictement positif est exigé pour chaque ligne de la demande.
+     *
+     * @param array<int|string, string|int> $prixParLigne indexé par id_ligne
+     *
+     * @return int Identifiant du proforma créé
+     */
+    public function saisirProformas(
+        int $idDemande,
+        int $idFournisseur,
+        int $delaiLivraison,
+        int $delaiPaiement,
+        array $prixParLigne
+    ): int {
+        if ($idDemande <= 0) {
+            throw new RegleMetierException('DEMANDE_INVALIDE', 'La demande d\'achat est invalide.');
+        }
+
+        $demande = $this->demandes->find($idDemande);
+
+        if ($demande === null) {
+            throw new RegleMetierException(
+                'DEMANDE_INTROUVABLE',
+                'La demande d\'achat ' . $idDemande . ' n\'existe pas.',
+                404
+            );
+        }
+
+        $statut = $this->statuts->find((int) $demande['id_statut']);
+
+        if ($statut === null) {
+            throw new RegleMetierException(
+                'STATUT_INTROUVABLE',
+                'Le statut de la demande n\'existe pas dans la base.',
+                500
+            );
+        }
+
+        if (strtoupper((string) $statut['libelle']) !== 'EN_COMPARAISON') {
+            throw new RegleMetierException(
+                'DEMANDE_NON_COMPARAISON',
+                'Les proformas ne peuvent être saisies que pour une demande en cours de comparaison.',
+                409
+            );
+        }
+
+        if ($demande['id_proforma_choisi'] !== null) {
+            throw new RegleMetierException(
+                'PROFORMA_DEJA_CHOISI',
+                'Un proforma a déjà été choisi pour cette demande.',
+                409
+            );
+        }
+
+        if ($idFournisseur <= 0) {
+            throw new RegleMetierException('FOURNISSEUR_INVALIDE', 'Le fournisseur est obligatoire.');
+        }
+
+        $fournisseur = $this->fournisseurs->find($idFournisseur);
+
+        if ($fournisseur === null) {
+            throw new RegleMetierException(
+                'FOURNISSEUR_INTROUVABLE',
+                'Le fournisseur ' . $idFournisseur . ' n\'existe pas.',
+                404
+            );
+        }
+
+        if (array_key_exists('actif', $fournisseur) && (int) $fournisseur['actif'] !== 1) {
+            throw new RegleMetierException(
+                'FOURNISSEUR_INACTIF',
+                'Le fournisseur ' . $idFournisseur . ' n\'est plus actif.'
+            );
+        }
+
+        if ($delaiLivraison < 0 || $delaiPaiement < 0) {
+            throw new RegleMetierException(
+                'DELAI_INVALIDE',
+                'Les délais de livraison et de paiement ne peuvent pas être négatifs.'
+            );
+        }
+
+        $lignes = $this->lignes
+            ->where('id_demande_achat', $idDemande)
+            ->orderBy('id_ligne', 'ASC')
+            ->findAll();
+
+        if ($lignes === []) {
+            throw new RegleMetierException('LIGNES_VIDES', 'Une demande d\'achat doit contenir au moins une ligne.');
+        }
+
+        $lignesConnues = [];
+        foreach ($lignes as $ligne) {
+            $lignesConnues[(int) $ligne['id_ligne']] = true;
+        }
+
+        foreach (array_keys($prixParLigne) as $cle) {
+            if (! is_int($cle) && ! ctype_digit((string) $cle)) {
+                throw new RegleMetierException(
+                    'LIGNE_INCONNUE',
+                    'Une ligne de prix ne correspond à aucune ligne de la demande.'
+                );
+            }
+
+            if (! isset($lignesConnues[(int) $cle])) {
+                throw new RegleMetierException(
+                    'LIGNE_INCONNUE',
+                    'La ligne ' . $cle . ' ne fait pas partie de la demande.'
+                );
+            }
+        }
+
+        $prixNormalises = [];
+        foreach ($lignes as $ligne) {
+            $idLigne = (int) $ligne['id_ligne'];
+
+            if (! array_key_exists($idLigne, $prixParLigne) && ! array_key_exists((string) $idLigne, $prixParLigne)) {
+                throw new RegleMetierException(
+                    'PRIX_LIGNE_MANQUANT',
+                    'Un prix unitaire est obligatoire pour chaque ligne de la demande (ligne ' . $idLigne . ').'
+                );
+            }
+
+            $prix = array_key_exists($idLigne, $prixParLigne)
+                ? $prixParLigne[$idLigne]
+                : $prixParLigne[(string) $idLigne];
+
+            $prixNormalises[$idLigne] = $this->lirePrixUnitaire($prix, $idLigne);
+        }
+
+        $this->db->transBegin();
+
+        try {
+            $existe = $this->proformas
+                ->where('id_demande_achat', $idDemande)
+                ->where('id_fournisseur', $idFournisseur)
+                ->first();
+
+            if ($existe !== null) {
+                throw new RegleMetierException(
+                    'FOURNISSEUR_EN_DOUBLE',
+                    'Ce fournisseur a déjà déposé un proforma pour cette demande.',
+                    409
+                );
+            }
+
+            $idProforma = $this->proformas->insert([
+                'id_demande_achat'      => $idDemande,
+                'id_fournisseur'        => $idFournisseur,
+                'delai_livraison_jours' => $delaiLivraison,
+                'delai_paiement_jours'  => $delaiPaiement,
+            ], true);
+
+            if ($idProforma === false || (int) $idProforma <= 0) {
+                throw new RegleMetierException(
+                    'CREATION_PROFORMA_ECHOUEE',
+                    'Le proforma n\'a pas pu être enregistré.',
+                    500
+                );
+            }
+
+            $idProforma = (int) $idProforma;
+
+            foreach ($prixNormalises as $idLigne => $prix) {
+                $this->proformaLignes->insert([
+                    'id_proforma'   => $idProforma,
+                    'id_ligne'      => $idLigne,
+                    'prix_unitaire' => $prix,
+                ]);
+            }
+
+            $this->audit->log(
+                (int) $demande['id_demandeur'],
+                'SAISIE_PROFORMA',
+                'DEMANDE_ACHAT',
+                $idDemande,
+                [
+                    'reference'             => (string) $demande['reference'],
+                    'id_proforma'           => $idProforma,
+                    'id_fournisseur'        => $idFournisseur,
+                    'delai_livraison_jours' => $delaiLivraison,
+                    'delai_paiement_jours'  => $delaiPaiement,
+                    'nb_lignes'             => count($prixNormalises),
+                ]
+            );
+
+            $this->db->transCommit();
+
+            return $idProforma;
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Vrai si la demande possède au moins 3 proformas complets
+     * (un prix pour chaque ligne), donc au moins 3 fournisseurs distincts.
+     */
+    public function pretePourChoix(int $idDemande): bool
+    {
+        if ($idDemande <= 0) {
+            return false;
+        }
+
+        $nbLignesDemande = $this->lignes->where('id_demande_achat', $idDemande)->countAllResults();
+
+        if ($nbLignesDemande <= 0) {
+            return false;
+        }
+
+        $proformas = $this->proformas
+            ->where('id_demande_achat', $idDemande)
+            ->findAll();
+
+        $complets = 0;
+
+        foreach ($proformas as $proforma) {
+            $nbPrix = $this->proformaLignes
+                ->where('id_proforma', (int) $proforma['id_proforma'])
+                ->countAllResults();
+
+            if ($nbPrix === $nbLignesDemande) {
+                ++$complets;
+            }
+        }
+
+        return $complets >= 3;
+    }
+
+    /**
+     * Liste les proformas d'une demande avec leurs lignes et leur montant total.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listerProformas(int $idDemande): array
+    {
+        if ($idDemande <= 0 || $this->demandes->find($idDemande) === null) {
+            throw new RegleMetierException(
+                'DEMANDE_INTROUVABLE',
+                'La demande d\'achat ' . $idDemande . ' n\'existe pas.',
+                404
+            );
+        }
+
+        $proformas = $this->proformas
+            ->where('id_demande_achat', $idDemande)
+            ->orderBy('id_proforma', 'ASC')
+            ->findAll();
+
+        return array_map(
+            fn (array $proforma): array => $this->obtenirProforma((int) $proforma['id_proforma']),
+            $proformas
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function obtenirProforma(int $idProforma): array
+    {
+        $proforma = $this->db->table('proforma p')
+            ->select('p.*, f.nom AS fournisseur_nom, v.montant_total')
+            ->join('fournisseur f', 'f.id_fournisseur = p.id_fournisseur')
+            ->join('v_proforma_total v', 'v.id_proforma = p.id_proforma', 'left')
+            ->where('p.id_proforma', $idProforma)
+            ->get()->getRowArray();
+
+        if ($proforma === null) {
+            throw new RegleMetierException('PROFORMA_INTROUVABLE', 'Proforma introuvable.', 404);
+        }
+
+        $proforma['id_proforma']      = (int) $proforma['id_proforma'];
+        $proforma['id_demande_achat'] = (int) $proforma['id_demande_achat'];
+        $proforma['id_fournisseur']   = (int) $proforma['id_fournisseur'];
+
+        $proforma['lignes'] = array_map(
+            static function (array $ligne): array {
+                $ligne['id_proforma_ligne'] = (int) $ligne['id_proforma_ligne'];
+                $ligne['id_proforma']       = (int) $ligne['id_proforma'];
+                $ligne['id_ligne']          = (int) $ligne['id_ligne'];
+
+                return $ligne;
+            },
+            $this->db->table('proforma_ligne pl')
+                ->select('pl.*, l.id_produit, l.quantite_a_acheter, pr.code AS produit_code, pr.nom AS produit_nom')
+                ->join('demande_achat_ligne l', 'l.id_ligne = pl.id_ligne')
+                ->join('produit pr', 'pr.id_produit = l.id_produit')
+                ->where('pl.id_proforma', $idProforma)
+                ->orderBy('pl.id_ligne', 'ASC')
+                ->get()->getResultArray()
+        );
+
+        return $proforma;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function statut(string $libelle): array
@@ -448,6 +763,34 @@ class DemandeAchatService
             : (int) $demande['id_retour_origine'];
 
         return $demande;
+    }
+
+    private function lirePrixUnitaire(mixed $valeur, int $idLigne): string
+    {
+        if (! is_string($valeur) && ! is_int($valeur)) {
+            throw new RegleMetierException(
+                'PRIX_UNITAIRE_INVALIDE',
+                'Le prix unitaire de la ligne ' . $idLigne . ' doit être un montant décimal (texte).'
+            );
+        }
+
+        try {
+            $prix = Decimal::normaliser((string) $valeur, 2);
+        } catch (RegleMetierException $e) {
+            throw new RegleMetierException(
+                'PRIX_UNITAIRE_INVALIDE',
+                'Le prix unitaire de la ligne ' . $idLigne . ' est invalide : ' . $e->getMessage()
+            );
+        }
+
+        if (! Decimal::estPositif($prix, 2)) {
+            throw new RegleMetierException(
+                'PRIX_UNITAIRE_INVALIDE',
+                'Le prix unitaire de la ligne ' . $idLigne . ' doit être supérieur à 0.'
+            );
+        }
+
+        return $prix;
     }
 
     private function lireDateSouhaitee(mixed $valeur): ?string

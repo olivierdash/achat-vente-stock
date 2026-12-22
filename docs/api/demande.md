@@ -97,6 +97,80 @@ Le filtre `id_demandeur` est optionnel.
 Passe la demande de `BROUILLON` à `EN_COMPARAISON`. Renvoie `409`
 `DEMANDE_DEJA_SOUMISE` si la demande n'est plus au statut `BROUILLON`.
 
+## Saisir un proforma
+
+`POST /api/v1/demandes-achat/{id}/proformas`
+
+Un proforma correspond à **un seul fournisseur** et donne un prix unitaire pour
+**chaque ligne** de la demande. La demande doit être au statut `EN_COMPARAISON`
+et aucun proforma ne doit encore avoir été choisi.
+
+Entrée :
+
+```json
+{
+  "id_fournisseur": 2,
+  "delai_livraison_jours": 3,
+  "delai_paiement_jours": 30,
+  "prix_par_ligne": {
+    "1": "1000.00",
+    "2": "2000.00"
+  }
+}
+```
+
+Les clés de `prix_par_ligne` sont les `id_ligne` de la demande ; les prix sont
+des montants décimaux **texte** (`DECIMAL(15,2)`), strictement positifs.
+
+Réponse `201` : le proforma créé, avec ses lignes et son `montant_total`
+calculé par la vue `v_proforma_total`.
+
+```json
+{
+  "ok": true,
+  "data": {
+    "id_proforma": 4,
+    "id_demande_achat": 1,
+    "id_fournisseur": 2,
+    "fournisseur_nom": "Fournisseur B",
+    "delai_livraison_jours": 3,
+    "delai_paiement_jours": 30,
+    "date_saisie": "2026-12-22 10:15:00",
+    "montant_total": "20000.00000",
+    "lignes": [
+      {
+        "id_proforma_ligne": 7,
+        "id_proforma": 4,
+        "id_ligne": 1,
+        "id_produit": 1,
+        "quantite_a_acheter": "10.000",
+        "prix_unitaire": "1000.00"
+      }
+    ]
+  }
+}
+```
+
+| Code | Sens |
+|---|---|
+| `DEMANDE_NON_COMPARAISON` | La demande n'est pas au statut `EN_COMPARAISON` (`409`) |
+| `PROFORMA_DEJA_CHOISI` | Un proforma a déjà été choisi (`409`) |
+| `FOURNISSEUR_EN_DOUBLE` | Ce fournisseur a déjà un proforma pour cette demande (`409`) |
+| `FOURNISSEUR_INTROUVABLE` / `FOURNISSEUR_INACTIF` | Fournisseur inconnu ou désactivé |
+| `DELAI_INVALIDE` | Délai négatif |
+| `PRIX_PAR_LIGNE_REQUIS` | Tableau `prix_par_ligne` absent ou vide |
+| `PRIX_LIGNE_MANQUANT` | Une ligne de la demande n'a pas de prix |
+| `PRIX_UNITAIRE_INVALIDE` | Prix à 0, négatif ou non décimal |
+| `LIGNE_INCONNUE` | Une clé de `prix_par_ligne` ne correspond à aucune ligne de la demande |
+
+## Lister les proformas d'une demande
+
+`GET /api/v1/demandes-achat/{id}/proformas`
+
+Renvoie la liste des proformas saisis (avec `lignes` et `montant_total`), dans
+l'ordre de création. Une demande est prête pour le choix à partir de **3
+proformas complets** (`DemandeAchatService::pretePourChoix`).
+
 ## Demandes à valider
 
 `GET /api/v1/validations/a-traiter?id_utilisateur=4`

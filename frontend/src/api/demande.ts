@@ -31,6 +31,12 @@ export interface Utilisateur {
   departement: string
 }
 
+export interface Fournisseur {
+  id_fournisseur: number
+  nom: string
+  actif?: boolean
+}
+
 export type Priorite = 'NORMALE' | 'URGENTE'
 
 export interface LigneDemandePayload {
@@ -65,12 +71,17 @@ export interface DemandeAchat {
   motif: string | null
   id_statut: number
   statut: string | null
+  id_proforma_choisi?: number | null
   derogation: boolean
   lignes?: LigneDemande[]
 }
 
 export function listerUtilisateurs(): Promise<Utilisateur[]> {
   return requete<Utilisateur[]>('/utilisateurs')
+}
+
+export function listerFournisseurs(): Promise<Fournisseur[]> {
+  return requete<Fournisseur[]>('/fournisseurs')
 }
 
 export function listerProduits(idDepartement?: number): Promise<Produit[]> {
@@ -98,10 +109,63 @@ export function listerDemandes(idDemandeur?: number): Promise<DemandeAchat[]> {
   return requete<DemandeAchat[]>(chemin)
 }
 
+export function obtenirDemande(idDemande: number): Promise<DemandeAchat> {
+  return requete<DemandeAchat>(`/demandes-achat/${encodeURIComponent(String(idDemande))}`)
+}
+
 export function soumettreDemande(idDemande: number): Promise<DemandeAchat> {
   return requete<DemandeAchat>(
     `/demandes-achat/${encodeURIComponent(String(idDemande))}/soumettre`,
     { method: 'POST' },
+  )
+}
+
+export interface LigneProforma {
+  id_proforma_ligne: number
+  id_proforma: number
+  id_ligne: number
+  id_produit: number
+  produit_code?: string
+  produit_nom?: string
+  quantite_a_acheter: string
+  prix_unitaire: string
+}
+
+export interface Proforma {
+  id_proforma: number
+  id_demande_achat: number
+  id_fournisseur: number
+  fournisseur_nom: string
+  delai_livraison_jours: number
+  delai_paiement_jours: number
+  date_saisie: string
+  montant_total: string | null
+  lignes: LigneProforma[]
+}
+
+export interface CreerProformaPayload {
+  id_fournisseur: number
+  delai_livraison_jours: number
+  delai_paiement_jours: number
+  prix_par_ligne: Record<string, string>
+}
+
+export function listerProformas(idDemande: number): Promise<Proforma[]> {
+  return requete<Proforma[]>(
+    `/demandes-achat/${encodeURIComponent(String(idDemande))}/proformas`,
+  )
+}
+
+export function creerProforma(
+  idDemande: number,
+  payload: CreerProformaPayload,
+): Promise<Proforma> {
+  return requete<Proforma>(
+    `/demandes-achat/${encodeURIComponent(String(idDemande))}/proformas`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
   )
 }
 
