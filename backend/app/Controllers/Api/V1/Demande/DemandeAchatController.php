@@ -3,7 +3,9 @@
 namespace App\Controllers\Api\V1\Demande;
 
 use App\Controllers\Api\V1\BaseApiController;
+use App\Domain\Demande\ComparaisonService;
 use App\Domain\Demande\DemandeAchatService;
+use App\Exceptions\RegleMetierException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
@@ -16,10 +18,12 @@ use CodeIgniter\HTTP\ResponseInterface;
 class DemandeAchatController extends BaseApiController
 {
     private DemandeAchatService $service;
+    private ComparaisonService $comparaison;
 
     public function __construct()
     {
-        $this->service = new DemandeAchatService();
+        $this->service     = new DemandeAchatService();
+        $this->comparaison = new ComparaisonService();
     }
 
     /**
@@ -79,6 +83,51 @@ class DemandeAchatController extends BaseApiController
             $this->service->soumettre($idDemande);
 
             return $this->service->detail($idDemande);
+        });
+    }
+
+    /**
+     * GET /api/v1/demandes-achat/{id}/comparaison
+     */
+    public function comparaison(mixed $id = null): ResponseInterface
+    {
+        return $this->executer(
+            fn (): array => $this->comparaison->comparer($this->entier($id, 'id'))
+        );
+    }
+
+    /**
+     * POST /api/v1/demandes-achat/{id}/choix
+     */
+    public function choisir(mixed $id = null): ResponseInterface
+    {
+        return $this->executer(function () use ($id): array {
+            $idDemande = $this->entier($id, 'id');
+            $donnees   = $this->donneesRequete();
+
+            $idProforma = $donnees['id_proforma_choisi'] ?? null;
+
+            if ($idProforma !== null && ! is_int($idProforma)) {
+                if (! is_string($idProforma) || preg_match('/^\d+$/', trim($idProforma)) !== 1) {
+                    throw new RegleMetierException(
+                        'CHAMP_INVALIDE',
+                        'Le champ « id_proforma_choisi » doit être un entier positif.'
+                    );
+                }
+
+                $idProforma = (int) trim($idProforma);
+            }
+
+            $commentaire = $donnees['commentaire_choix'] ?? null;
+
+            if ($commentaire !== null && ! is_string($commentaire)) {
+                throw new RegleMetierException(
+                    'CHAMP_INVALIDE',
+                    'Le champ « commentaire_choix » doit être un texte.'
+                );
+            }
+
+            return $this->comparaison->enregistrerChoix($idDemande, $idProforma, $commentaire);
         });
     }
 }

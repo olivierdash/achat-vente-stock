@@ -169,6 +169,50 @@ export function creerProforma(
   )
 }
 
+export interface OffreComparee extends Proforma {
+  ecart_montant: string
+  ecart_pct: string
+  candidate: boolean
+  retenue: boolean
+}
+
+export interface Comparaison {
+  id_demande_achat: number
+  reference: string
+  priorite: Priorite
+  id_proforma_choisi: number | null
+  derogation: boolean
+  commentaire_choix: string | null
+  seuils: { pct: string; montant: string }
+  choix: number
+  derogation_proposee: boolean
+  offres: OffreComparee[]
+}
+
+export interface ChoixProformaPayload {
+  id_proforma_choisi?: number | null
+  commentaire_choix?: string | null
+}
+
+export function obtenirComparaison(idDemande: number): Promise<Comparaison> {
+  return requete<Comparaison>(
+    `/demandes-achat/${encodeURIComponent(String(idDemande))}/comparaison`,
+  )
+}
+
+export function choisirProforma(
+  idDemande: number,
+  payload: ChoixProformaPayload = {},
+): Promise<Comparaison> {
+  return requete<Comparaison>(
+    `/demandes-achat/${encodeURIComponent(String(idDemande))}/choix`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
 export type DecisionValidation = 'VALIDEE' | 'REFUSEE'
 
 export interface DemandeAValider extends DemandeAchat {

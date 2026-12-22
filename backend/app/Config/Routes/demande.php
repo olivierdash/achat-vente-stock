@@ -13,6 +13,8 @@ $routes->get('demandes-achat/(:num)', 'Demande\DemandeAchatController::show/$1')
 $routes->post('demandes-achat/(:num)/soumettre', 'Demande\DemandeAchatController::soumettre/$1');
 $routes->get('demandes-achat/(:num)/proformas', 'Demande\ProformaController::index/$1');
 $routes->post('demandes-achat/(:num)/proformas', 'Demande\ProformaController::creer/$1');
+$routes->get('demandes-achat/(:num)/comparaison', 'Demande\DemandeAchatController::comparaison/$1');
+$routes->post('demandes-achat/(:num)/choix', 'Demande\DemandeAchatController::choisir/$1');
 $routes->post('demandes-achat/(:num)/valider', 'Demande\ValidationController::valider/$1');
 $routes->post('demandes-achat/(:num)/rejeter', 'Demande\ValidationController::rejeter/$1');
 
