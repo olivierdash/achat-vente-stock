@@ -265,6 +265,14 @@ function nomProduit(idProduit: number): string {
           Les offres sont complètes : la demande est prête pour la comparaison.
         </p>
 
+        <RouterLink
+          v-if="nbProformasComplets >= 3"
+          :to="{ name: 'ComparaisonFournisseurs', params: { id: idDemande } }"
+          class="bouton lien-comparaison"
+        >
+          Comparer les offres →
+        </RouterLink>
+
         <p v-if="proformas.length === 0" class="vide">
           Aucun proforma saisi pour le moment.
         </p>
@@ -585,18 +593,24 @@ h3 {
 }
 
 .bouton {
+  display: inline-block;
   border: 0;
   border-radius: 10px;
   padding: 0.7rem 1.25rem;
   background: #2f6f5e;
   color: #ffffff;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .bouton:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.lien-comparaison {
+  margin-top: 0.5rem;
 }
 
 .chargement,

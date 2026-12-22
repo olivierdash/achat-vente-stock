@@ -1,5 +1,6 @@
 import DemandeFormulaire from '@/views/demande/DemandeFormulaire.vue'
 import ProformasSaisie from '@/views/demande/ProformasSaisie.vue'
+import ComparaisonFournisseurs from '@/views/demande/ComparaisonFournisseurs.vue'
 import ValidationsListe from '@/views/demande/ValidationsListe.vue'
 
 export const demandeRoutes = [
@@ -13,6 +14,12 @@ export const demandeRoutes = [
     path: '/demandes-achat/:id/proformas',
     name: 'ProformasSaisie',
     component: ProformasSaisie,
+    meta: { roles: ['EMPLOYE', 'ACHAT', 'DG', 'FINANCE'] }
+  },
+  {
+    path: '/demandes-achat/:id/comparaison',
+    name: 'ComparaisonFournisseurs',
+    component: ComparaisonFournisseurs,
     meta: { roles: ['EMPLOYE', 'ACHAT', 'DG', 'FINANCE'] }
   },
   {

@@ -171,6 +171,84 @@ Renvoie la liste des proformas saisis (avec `lignes` et `montant_total`), dans
 l'ordre de création. Une demande est prête pour le choix à partir de **3
 proformas complets** (`DemandeAchatService::pretePourChoix`).
 
+## Comparer les offres
+
+`GET /api/v1/demandes-achat/{id}/comparaison`
+
+Calcule pour chaque proforma son écart au **moins cher** (`ecart_montant`,
+`ecart_pct`) et son statut `candidate` : l'offre doit respecter **les deux**
+seuils `ecart_pct <= seuils.pct` et `ecart_montant <= seuils.montant`. Ces
+seuils viennent de `ParametreService::seuilEcart($idCategorie)` (valeurs
+globales `SEUIL_ECART_PCT` = 1 % et `SEUIL_ECART_MONTANT` = 500 000 Ar par
+défaut, remplaçables par catégorie de produits).
+
+Départage :
+- priorité `NORMALE` : parmi les offres candidates, livraison la plus rapide,
+  puis paiement le plus tardif ;
+- priorité `URGENTE` : livraison la plus rapide, puis prix le plus bas, puis
+  paiement le plus tardif.
+
+Réponse `200` :
+
+```json
+{
+  "ok": true,
+  "data": {
+    "id_demande_achat": 1,
+    "reference": "DA-2026-0001",
+    "priorite": "NORMALE",
+    "id_proforma_choisi": null,
+    "derogation": false,
+    "commentaire_choix": null,
+    "seuils": { "pct": "1.00", "montant": "500000.00" },
+    "choix": 2,
+    "derogation_proposee": true,
+    "offres": [
+      {
+        "id_proforma": 1,
+        "fournisseur_nom": "Fournisseur A",
+        "montant_total": "2000000.00000",
+        "delai_livraison_jours": 10,
+        "delai_paiement_jours": 30,
+        "ecart_pct": "0.000",
+        "ecart_montant": "0.00000",
+        "candidate": true,
+        "retenue": false
+      }
+    ]
+  }
+}
+```
+
+| Code | Sens |
+|---|---|
+| `DEMANDE_NON_COMPARAISON` | La demande n'est pas au statut `EN_COMPARAISON` (`409`) |
+| `PROFORMAS_INSUFFISANTES` | Moins de 3 proformas complets |
+
+## Choisir un fournisseur
+
+`POST /api/v1/demandes-achat/{id}/choix`
+
+Corps (facultatif : sans `id_proforma_choisi`, le choix proposé est retenu) :
+
+```json
+{
+  "id_proforma_choisi": 2,
+  "commentaire_choix": "Délai de livraison critique pour l'atelier"
+}
+```
+
+La DG gardant le dernier mot, n'importe quel proforma de la demande peut être
+retenu. `derogation` est vrai dès que le montant du proforma choisi dépasse le
+montant le moins cher ; l'action `CHOIX_PROFORMA` est tracée dans `audit_log`.
+Réponse `200` : la comparaison enrichie du choix enregistré.
+
+| Code | Sens |
+|---|---|
+| `PROFORMA_DEJA_CHOISI` | Un proforma a déjà été retenu (`409`) |
+| `PROFORMA_INCONNUE` | `id_proforma_choisi` ne fait pas partie de la demande |
+| `PROFORMAS_INSUFFISANTES` | Moins de 3 proformas complets |
+
 ## Demandes à valider
 
 `GET /api/v1/validations/a-traiter?id_utilisateur=4`
