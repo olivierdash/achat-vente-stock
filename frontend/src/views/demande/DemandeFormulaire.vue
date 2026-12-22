@@ -320,6 +320,14 @@ function nomProduit(idProduit: number): string {
           {{ soumissionEnCours ? 'Soumission…' : 'Soumettre à la validation' }}
         </button>
 
+        <RouterLink
+          v-if="demandeCreee.statut === 'EN_COMPARAISON'"
+          :to="{ name: 'ProformasSaisie', params: { id: demandeCreee.id_demande_achat } }"
+          class="bouton"
+        >
+          Saisir les proformas
+        </RouterLink>
+
         <button type="button" class="bouton-secondaire" @click="recommencer">
           Créer une autre demande
         </button>
@@ -690,9 +698,11 @@ h2 {
 }
 
 .bouton {
+  display: inline-block;
   background: #2f6f5e;
   color: #ffffff;
   padding: 0.8rem 1.25rem;
+  text-decoration: none;
 }
 
 .bouton:hover:not(:disabled) {
