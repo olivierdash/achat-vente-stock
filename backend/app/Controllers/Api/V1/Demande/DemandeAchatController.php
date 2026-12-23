@@ -130,4 +130,17 @@ class DemandeAchatController extends BaseApiController
             return $this->comparaison->enregistrerChoix($idDemande, $idProforma, $commentaire);
         });
     }
+
+    /**
+     * POST /api/v1/demandes-achat/{id}/lancer-validation
+     */
+    public function lancerValidation(mixed $id = null): ResponseInterface
+    {
+        return $this->executer(function () use ($id): array {
+            $idDemande = $this->entier($id, 'id');
+            $this->service->lancerValidation($idDemande);
+
+            return $this->service->detail($idDemande);
+        });
+    }
 }

@@ -15,6 +15,7 @@ $routes->get('demandes-achat/(:num)/proformas', 'Demande\ProformaController::ind
 $routes->post('demandes-achat/(:num)/proformas', 'Demande\ProformaController::creer/$1');
 $routes->get('demandes-achat/(:num)/comparaison', 'Demande\DemandeAchatController::comparaison/$1');
 $routes->post('demandes-achat/(:num)/choix', 'Demande\DemandeAchatController::choisir/$1');
+$routes->post('demandes-achat/(:num)/lancer-validation', 'Demande\DemandeAchatController::lancerValidation/$1');
 $routes->post('demandes-achat/(:num)/valider', 'Demande\ValidationController::valider/$1');
 $routes->post('demandes-achat/(:num)/rejeter', 'Demande\ValidationController::rejeter/$1');
 

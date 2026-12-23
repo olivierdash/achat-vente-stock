@@ -213,6 +213,36 @@ export function choisirProforma(
   )
 }
 
+export function lancerValidation(idDemande: number): Promise<DemandeAchat> {
+  return requete<DemandeAchat>(
+    `/demandes-achat/${encodeURIComponent(String(idDemande))}/lancer-validation`,
+    { method: 'POST' },
+  )
+}
+
+export interface UtilisateurMinimal {
+  id_utilisateur: number
+  nom: string
+  role: string
+}
+
+export interface EtapeValidation {
+  id_etape: number
+  id_demande_achat: number
+  ordre: number
+  id_validateur_attendu: number | null
+  id_role_attendu: number | null
+  role_attendu: string | null
+  id_validateur_reel: number | null
+  decision: 'EN_ATTENTE' | 'VALIDEE' | 'REFUSEE'
+  date_reception_etape: string | null
+  rappel_envoye: boolean
+  date_decision: string | null
+  commentaire: string | null
+  validateur_attendu?: UtilisateurMinimal | null
+  validateur_reel?: UtilisateurMinimal | null
+}
+
 export type DecisionValidation = 'VALIDEE' | 'REFUSEE'
 
 export interface DemandeAValider extends DemandeAchat {
