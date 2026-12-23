@@ -4,10 +4,12 @@ namespace App\Domain\Demande;
 
 use App\Domain\Socle\AuditService;
 use App\Domain\Socle\Decimal;
+use App\Domain\Socle\NotificationService;
 use App\Domain\Socle\NumeroService;
 use App\Exceptions\RegleMetierException;
 use App\Models\Demande\DemandeAchatLigneModel;
 use App\Models\Demande\DemandeAchatModel;
+use App\Models\Demande\EtapeValidationModel;
 use App\Models\Demande\ProformaLigneModel;
 use App\Models\Demande\ProformaModel;
 use App\Models\Demande\StatutDemandeAchatModel;
@@ -44,6 +46,8 @@ class DemandeAchatService
 
     private ProformaLigneModel $proformaLignes;
 
+    private EtapeValidationModel $etapes;
+
     private NumeroService $numero;
 
     private BesoinService $besoin;
@@ -51,6 +55,10 @@ class DemandeAchatService
     private AuditService $audit;
 
     private BaseConnection $db;
+
+    private ChaineValidationService $chaineValidation;
+
+    private NotificationService $notifications;
 
     public function __construct(
         ?DemandeAchatModel $demandes = null,
@@ -62,10 +70,13 @@ class DemandeAchatService
         ?FournisseurModel $fournisseurs = null,
         ?ProformaModel $proformas = null,
         ?ProformaLigneModel $proformaLignes = null,
+        ?EtapeValidationModel $etapes = null,
         ?NumeroService $numero = null,
         ?BesoinService $besoin = null,
         ?AuditService $audit = null,
-        ?BaseConnection $db = null
+        ?BaseConnection $db = null,
+        ?ChaineValidationService $chaineValidation = null,
+        ?NotificationService $notifications = null
     ) {
         $this->demandes               = $demandes ?? new DemandeAchatModel();
         $this->lignes                 = $lignes ?? new DemandeAchatLigneModel();
@@ -76,10 +87,13 @@ class DemandeAchatService
         $this->fournisseurs           = $fournisseurs ?? new FournisseurModel();
         $this->proformas              = $proformas ?? new ProformaModel();
         $this->proformaLignes         = $proformaLignes ?? new ProformaLigneModel();
+        $this->etapes                 = $etapes ?? new EtapeValidationModel();
         $this->numero                 = $numero ?? new NumeroService();
         $this->besoin                 = $besoin ?? new BesoinService();
         $this->audit                  = $audit ?? new AuditService();
         $this->db                     = $db ?? Database::connect();
+        $this->chaineValidation       = $chaineValidation ?? new ChaineValidationService();
+        $this->notifications          = $notifications ?? new NotificationService();
     }
 
     /**
@@ -826,5 +840,199 @@ class DemandeAchatService
         }
 
         return trim($valeur);
+    }
+
+    /**
+     * Lance la chaîne de validation après le choix du fournisseur.
+     *
+     * - Montant lu dans la vue `v_proforma_total` (proforma choisi)
+     * - Dérogation = le proforma choisi n'est PAS le moins cher
+     * - Enregistre les étapes, active la première (`date_reception_etape`)
+     * - Statut → EN_VALIDATION
+     * - Notifie le premier validateur
+     */
+    public function lancerValidation(int $idDemande): void
+    {
+        if ($idDemande <= 0) {
+            throw new RegleMetierException('DEMANDE_INVALIDE', 'La demande d\'achat est invalide.');
+        }
+
+        $demande = $this->demandes->find($idDemande);
+
+        if ($demande === null) {
+            throw new RegleMetierException(
+                'DEMANDE_INTROUVABLE',
+                'La demande d\'achat ' . $idDemande . ' n\'existe pas.',
+                404
+            );
+        }
+
+        $statutActuel = $this->statuts->find((int) $demande['id_statut']);
+
+        if ($statutActuel === null) {
+            throw new RegleMetierException(
+                'STATUT_INTROUVABLE',
+                'Le statut de la demande n\'existe pas dans la base.',
+                500
+            );
+        }
+
+        if (strtoupper((string) $statutActuel['libelle']) !== 'EN_COMPARAISON') {
+            throw new RegleMetierException(
+                'DEMANDE_NON_COMPARAISON',
+                'La validation ne peut être lancée que depuis une demande en cours de comparaison.',
+                409
+            );
+        }
+
+        if ($demande['id_proforma_choisi'] === null) {
+            throw new RegleMetierException(
+                'PROFORMA_NON_CHOISI',
+                'Aucun proforma n\'a été choisi pour cette demande.',
+                409
+            );
+        }
+
+        // Récupère le proforma choisi pour obtenir son montant
+        $proformaChoisi = $this->db->table('v_proforma_total')
+            ->where('id_proforma', (int) $demande['id_proforma_choisi'])
+            ->get()->getRowArray();
+
+        if ($proformaChoisi === null) {
+            throw new RegleMetierException(
+                'PROFORMA_INTROUVABLE',
+                'Le proforma choisi est introuvable.',
+                404
+            );
+        }
+
+        $montantChoisi = Decimal::normaliser((string) $proformaChoisi['montant_total'], 5);
+
+        // Vérifie si le proforma choisi est le moins cher
+        $moinsCher = $this->db->table('v_proforma_total')
+            ->where('id_demande_achat', $idDemande)
+            ->orderBy('montant_total', 'ASC')
+            ->limit(1)
+            ->get()->getRowArray();
+
+        $derogation = false;
+        if ($moinsCher !== null) {
+            $montantMoinsCher = Decimal::normaliser((string) $moinsCher['montant_total'], 5);
+            $derogation = Decimal::comparer($montantChoisi, $montantMoinsCher, 5) > 0;
+        }
+
+        // Construit la chaîne de validation
+        $etapes = $this->chaineValidation->construireChaine(
+            (int) $demande['id_demandeur'],
+            $montantChoisi,
+            $derogation
+        );
+
+        $this->db->transBegin();
+
+        try {
+            // Met à jour la demande : dérogation + statut EN_VALIDATION
+            $statutValidation = $this->statut('EN_VALIDATION');
+
+            $this->demandes
+                ->where('id_demande_achat', $idDemande)
+                ->where('id_statut', (int) $demande['id_statut'])
+                ->set([
+                    'id_statut'  => (int) $statutValidation['id_statut'],
+                    'derogation' => $derogation ? 1 : 0,
+                ])
+                ->update();
+
+            if ($this->db->affectedRows() !== 1) {
+                throw new RegleMetierException(
+                    'DEMANDE_DEJA_TRAITEE',
+                    'Cette demande a déjà été traitée.',
+                    409
+                );
+            }
+
+            // Enregistre les étapes
+            $maintenant = date('Y-m-d H:i:s');
+            $idPremiereEtape = null;
+
+            foreach ($etapes as $index => $etape) {
+                $idEtape = $this->etapes->insert([
+                    'id_demande_achat'      => $idDemande,
+                    'ordre'                 => (int) $etape['ordre'],
+                    'id_validateur_attendu' => $etape['id_validateur_attendu'],
+                    'id_role_attendu'       => $etape['id_role_attendu'],
+                    'id_validateur_reel'    => null,
+                    'decision'              => 'EN_ATTENTE',
+                    'date_reception_etape'  => $index === 0 ? $maintenant : null,
+                    'rappel_envoye'         => false,
+                    'date_decision'         => null,
+                    'commentaire'           => null,
+                ]);
+
+                if ($idEtape === false) {
+                    throw new RegleMetierException(
+                        'CREATION_ETAPE_ECHOUEE',
+                        'L\'étape de validation n\'a pas pu être enregistrée.',
+                        500
+                    );
+                }
+
+                if ($index === 0) {
+                    $idPremiereEtape = (int) $idEtape;
+                }
+            }
+
+            // Audit
+            $this->audit->log(
+                (int) $demande['id_demandeur'],
+                'LANCEMENT_VALIDATION',
+                'DEMANDE_ACHAT',
+                $idDemande,
+                [
+                    'reference'          => (string) $demande['reference'],
+                    'montant'            => $montantChoisi,
+                    'derogation'         => $derogation,
+                    'nb_etapes'          => count($etapes),
+                    'premiere_etape_ordre' => 1,
+                ]
+            );
+
+            // Notification au premier validateur
+            if ($idPremiereEtape !== null) {
+                $premiereEtape = $etapes[0];
+                $this->notifierPremiereEtape($idPremiereEtape, $premiereEtape, $demande, count($etapes));
+            }
+
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Notifie le premier validateur (personne ou rôle) de l'étape active.
+     */
+    private function notifierPremiereEtape(int $idEtape, array $etape, array $demande, int $nbEtapes): void
+    {
+        $message = 'Demande ' . (string) $demande['reference'] . ' à valider (étape 1/' . $nbEtapes . ').';
+
+        if ($etape['id_validateur_attendu'] !== null) {
+            $this->notifications->notifier(
+                (int) $etape['id_validateur_attendu'],
+                'A_VALIDER',
+                mb_substr($message, 0, 255),
+                'ETAPE_VALIDATION',
+                $idEtape
+            );
+        } elseif ($etape['id_role_attendu'] !== null && isset($etape['role']) && $etape['role'] !== null) {
+            $this->notifications->notifierRole(
+                (string) $etape['role'],
+                'A_VALIDER',
+                mb_substr($message, 0, 255),
+                'ETAPE_VALIDATION',
+                $idEtape
+            );
+        }
     }
 }

@@ -178,6 +178,13 @@ async function enregistrer(): Promise<void> {
         <p v-if="comparaison.commentaire_choix" class="aide">
           Commentaire : {{ comparaison.commentaire_choix }}
         </p>
+
+        <RouterLink
+          :to="{ name: 'ValidationChaine', params: { id: idDemande } }"
+          class="bouton lien-validation"
+        >
+          Lancer la chaîne de validation →
+        </RouterLink>
       </section>
 
       <section v-else class="carte">
@@ -365,12 +372,17 @@ h2 {
   background: #2f6f5e;
   color: #ffffff;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .bouton:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.lien-validation {
+  margin-top: 1rem;
 }
 
 .chargement {

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Tests\Domain\Demande;
 
 use App\Domain\Demande\BesoinService;
+use App\Domain\Demande\ChaineValidationService;
 use App\Domain\Demande\DemandeAchatService;
 use App\Domain\Socle\AuditService;
+use App\Domain\Socle\NotificationService;
 use App\Domain\Socle\NumeroService;
 use App\Exceptions\RegleMetierException;
 use App\Models\Demande\DemandeAchatLigneModel;
 use App\Models\Demande\DemandeAchatModel;
+use App\Models\Demande\EtapeValidationModel;
 use App\Models\Demande\ProformaLigneModel;
 use App\Models\Demande\ProformaModel;
 use App\Models\Demande\StatutDemandeAchatModel;
@@ -55,6 +58,7 @@ final class ProformaValidationTest extends TestCase
         $this->fournisseurs   = $this->modele(FournisseurModel::class);
         $this->proformas      = $this->modele(ProformaModel::class);
         $this->proformaLignes = $this->modele(ProformaLigneModel::class);
+        $this->etapes         = $this->modele(EtapeValidationModel::class);
         $this->audit          = $this->createMock(AuditService::class);
         $this->db             = $this->createMock(BaseConnection::class);
 
@@ -68,10 +72,13 @@ final class ProformaValidationTest extends TestCase
             $this->fournisseurs,
             $this->proformas,
             $this->proformaLignes,
+            $this->etapes,
             $this->createMock(NumeroService::class),
             $this->createMock(BesoinService::class),
             $this->audit,
-            $this->db
+            $this->db,
+            $this->createMock(ChaineValidationService::class),
+            $this->createMock(NotificationService::class)
         );
 
         $this->configurerDemandeEnComparaison();
