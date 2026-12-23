@@ -1025,14 +1025,18 @@ class DemandeAchatService
                 'ETAPE_VALIDATION',
                 $idEtape
             );
-        } elseif ($etape['id_role_attendu'] !== null && isset($etape['role']) && $etape['role'] !== null) {
-            $this->notifications->notifierRole(
-                (string) $etape['role'],
-                'A_VALIDER',
-                mb_substr($message, 0, 255),
-                'ETAPE_VALIDATION',
-                $idEtape
-            );
+        } elseif ($etape['id_role_attendu'] !== null) {
+            $role = $this->db->table('roles')->where('id_role', (int) $etape['id_role_attendu'])->get()->getRowArray();
+            $libelle = $role['libelle'] ?? ($etape['role'] ?? null);
+            if (is_string($libelle) && $libelle !== '') {
+                $this->notifications->notifierRole(
+                    $libelle,
+                    'A_VALIDER',
+                    mb_substr($message, 0, 255),
+                    'ETAPE_VALIDATION',
+                    $idEtape
+                );
+            }
         }
     }
 }

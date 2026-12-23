@@ -40,13 +40,31 @@ class ValidationController extends BaseApiController
     }
 
     /**
-     * POST /api/v1/validations/{id}/decision
+     * POST /api/v1/validations/{idEtape}/decision
      *
      * Corps : { "id_utilisateur": 4, "decision": "VALIDEE|REFUSEE", "commentaire": "..." }
      */
     public function decider(mixed $id = null): ResponseInterface
     {
-        return $this->appliquerDecision($id);
+        return $this->executer(function () use ($id): array {
+            $donnees     = $this->donneesRequete();
+            $idEtape     = $this->entier($id, 'id');
+            $idValidateur = $this->idUtilisateur($donnees['id_utilisateur'] ?? null);
+            $decision    = $donnees['decision'] ?? null;
+
+            $this->validation->deciderEtape(
+                $idEtape,
+                $idValidateur,
+                is_string($decision) ? $decision : '',
+                $donnees['commentaire'] ?? null
+            );
+
+            // Retourne la demande liée à l'étape.
+            $etape = (new \App\Models\Demande\EtapeValidationModel())->find($idEtape);
+            $idDemande = is_array($etape) ? (int) $etape['id_demande_achat'] : 0;
+
+            return $idDemande > 0 ? $this->demandes->detail($idDemande) : ['id_etape' => $idEtape];
+        });
     }
 
     /**

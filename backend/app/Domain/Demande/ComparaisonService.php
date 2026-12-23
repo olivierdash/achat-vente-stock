@@ -325,6 +325,12 @@ class ComparaisonService
         $comparaison['id_proforma_choisi'] = $choix;
         $comparaison['derogation']         = $derogation;
         $comparaison['commentaire_choix']  = $commentairePropre === '' ? null : $commentairePropre;
+        $comparaison['choix']              = $choix;
+
+        foreach ($comparaison['offres'] as &$offre) {
+            $offre['retenue'] = (int) $offre['id_proforma'] === $choix;
+        }
+        unset($offre);
 
         return $comparaison;
     }
