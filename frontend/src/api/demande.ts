@@ -247,6 +247,8 @@ export type DecisionValidation = 'VALIDEE' | 'REFUSEE'
 
 export interface DemandeAValider extends DemandeAchat {
   demandeur: string | null
+  id_etape: number | null
+  ordre_etape: number | null
 }
 
 export interface DecisionValidationPayload {
@@ -262,11 +264,11 @@ export function listerValidationsATraiter(idUtilisateur: number): Promise<Demand
 }
 
 export function deciderValidation(
-  idDemande: number,
+  idEtape: number,
   payload: DecisionValidationPayload,
 ): Promise<DemandeAchat> {
   return requete<DemandeAchat>(
-    `/validations/${encodeURIComponent(String(idDemande))}/decision`,
+    `/validations/${encodeURIComponent(String(idEtape))}/decision`,
     {
       method: 'POST',
       body: JSON.stringify(payload),

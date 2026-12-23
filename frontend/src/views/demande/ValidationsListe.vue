@@ -72,24 +72,28 @@ async function decider(demande: DemandeAValider, decision: DecisionValidation): 
     return
   }
 
+  if (demande.id_etape === null) {
+    erreur.value = "Aucune étape de validation active n'a été trouvée pour cette demande."
+    return
+  }
+
   erreur.value = ''
   message.value = ''
   actionEnCours.value = demande.id_demande_achat
 
   try {
-    await deciderValidation(demande.id_demande_achat, {
+    await deciderValidation(demande.id_etape, {
       id_utilisateur: idValidateur.value,
       decision,
       commentaire: commentaire === '' ? null : commentaire,
     })
 
     delete commentaires.value[demande.id_demande_achat]
-
     await chargerDemandes()
 
     message.value =
       decision === 'VALIDEE'
-        ? `La demande ${demande.reference} a été validée.`
+        ? `La décision a été enregistrée pour ${demande.reference}.`
         : `La demande ${demande.reference} a été rejetée.`
   } catch (e) {
     erreur.value = messageErreur(e)
@@ -178,6 +182,7 @@ function formaterDate(valeur: string): string {
               {{ demande.priorite }}
             </span>
             <span class="badge neutre">{{ demande.statut }}</span>
+            <span v-if="demande.ordre_etape" class="badge neutre">Étape {{ demande.ordre_etape }}</span>
           </div>
         </header>
 

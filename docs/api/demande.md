@@ -249,6 +249,37 @@ Réponse `200` : la comparaison enrichie du choix enregistré.
 | `PROFORMA_INCONNUE` | `id_proforma_choisi` ne fait pas partie de la demande |
 | `PROFORMAS_INSUFFISANTES` | Moins de 3 proformas complets |
 
+## Décider une étape de validation
+
+- `GET /api/v1/validations/a-traiter?id_utilisateur={id}` : liste les demandes en attente que cet utilisateur peut traiter (triées par priorité puis date). Chaque ligne expose `id_etape` (étape active) et `ordre_etape`.
+- `POST /api/v1/validations/{idEtape}/decision` corps :
+
+```json
+{ "id_utilisateur": 5, "decision": "VALIDEE", "commentaire": "..." }
+```
+
+`decision` = `VALIDEE | REFUSEE`. Le commentaire est obligatoire si refus. Réponse `200` : détail de la demande.
+
+Règles : demande `EN_VALIDATION`, étape `EN_ATTENTE` (sinon `409 ETAPE_DEJA_TRAITEE`), étapes précédentes validées, utilisateur ≠ demandeur, utilisateur autorisé (validateur/role attendu ou cible d'escalade). Mise à jour conditionnelle (le premier décide). Après la dernière validation → demande `VALIDEE` + événement `demande.validee` ; après refus → `REJETEE` + événement `demande.rejetee`.
+
+## Lancer la validation
+
+`POST /api/v1/demandes-achat/{id}/lancer-validation`
+
+À appeler après le choix du fournisseur (demande `EN_COMPARAISON` avec un
+`id_proforma_choisi`). Calcule le montant depuis `v_proforma_total` du proforma
+choisi, détermine la dérogation (choix plus cher que le moins cher), construit
+la chaîne (§3.2), enregistre les étapes (la première reçoit
+`date_reception_etape`), passe la demande en `EN_VALIDATION` et notifie le
+premier validateur. Réponse `200` : le détail de la demande.
+
+| Code | Sens |
+|---|---|
+| `DEMANDE_NON_COMPARAISON` | La demande n'est pas en comparaison (`409`) |
+| `PROFORMA_NON_CHOISI` | Aucun proforma choisi (`409`) |
+| `PROFORMA_INTROUVABLE` | Le proforma choisi est introuvable |
+| `DEMANDE_DEJA_TRAITEE` | Conflit de statut (`409`) |
+
 ## Demandes à valider
 
 `GET /api/v1/validations/a-traiter?id_utilisateur=4`
